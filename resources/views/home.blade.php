@@ -269,6 +269,89 @@
         </div>
     </section>
 
+    {{-- ============ Kenapa Memilih Safir ============ --}}
+    <section id="tentang-kami" class="scroll-mt-6 bg-white py-16 md:py-24" aria-labelledby="tentang-kami-title">
+        <div class="mx-auto max-w-[1440px] px-5 md:px-10">
+            <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+                <div data-reveal>
+                    <h2 id="tentang-kami-title" class="text-4xl font-normal tracking-tight text-neutral-900 md:text-5xl">Kenapa Memilih Safir</h2>
+                    <p class="mt-3 max-w-md text-sm leading-relaxed text-neutral-500 md:text-base">
+                        Material teknis, siluet minimalis, dan detail fungsional — dibuat untuk perjalanan yang panjang.
+                    </p>
+                </div>
+                <div data-reveal style="--reveal-delay: 100ms">
+                    <button type="button" data-toast="Halaman cerita brand SAFIR segera hadir"
+                            class="group inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]">
+                        Tentang Kami
+                        <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:rotate-45">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-10 grid grid-cols-1 gap-6 md:mt-12 lg:grid-cols-3">
+                {{-- Card 1 — editorial photo --}}
+                <div data-reveal style="--reveal-delay: 150ms">
+                    <button type="button" data-toast="Signature Voyager Jacket — tersedia di koleksi Produk Terbaru"
+                            class="group relative block h-full min-h-[400px] w-full cursor-pointer overflow-hidden rounded-[24px] bg-[#dcd8cf] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 lg:min-h-[450px]">
+                        <img src="{{ asset('images/features/signature-voyager-jacket.jpg') }}"
+                             alt="Pendaki mengenakan Signature Voyager Jacket di puncak gunung berkabut" loading="lazy"
+                             class="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105">
+                        <span class="absolute bottom-5 left-5 rounded-full bg-white/90 px-4 py-2 text-xs font-medium text-neutral-900 shadow-sm backdrop-blur-md md:text-sm">
+                            Signature Voyager Jacket
+                        </span>
+                    </button>
+                </div>
+
+                {{-- Card 2 — material & design --}}
+                <div data-reveal style="--reveal-delay: 260ms">
+                    <article class="flex h-full min-h-[400px] flex-col justify-between rounded-[24px] bg-[#f4f3ef] p-7 md:p-9 lg:min-h-[450px]">
+                        <div>
+                            <div class="flex items-center gap-1.5 text-[#1e3454]" role="img" aria-label="Rating 5 dari 5">
+                                @for ($s = 0; $s < 5; $s++)
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.48 3.5a.56.56 0 0 1 1.04 0l2.13 5.11a.56.56 0 0 0 .47.34l5.52.44c.5.04.7.66.32.99l-4.2 3.6a.56.56 0 0 0-.18.56l1.28 5.38a.56.56 0 0 1-.84.61l-4.72-2.88a.56.56 0 0 0-.59 0l-4.72 2.88a.56.56 0 0 1-.84-.61l1.28-5.38a.56.56 0 0 0-.18-.56l-4.2-3.6a.56.56 0 0 1 .32-.99l5.52-.44a.56.56 0 0 0 .47-.34l2.13-5.11Z"/></svg>
+                                @endfor
+                            </div>
+                            <p class="mt-5 text-base leading-relaxed font-normal text-neutral-800 md:text-[17px]">
+                                Bahan teknis tahan air, anti-kusut, dan cepat kering — tetap nyaman dipakai 12 jam di perjalanan.
+                            </p>
+                        </div>
+                        <div class="mt-10 border-l-2 border-neutral-800 pl-4">
+                            <h3 class="text-base font-medium text-neutral-900">Desain Minimalis</h3>
+                            <p class="mt-1.5 text-xs leading-relaxed text-neutral-500 md:text-sm">
+                                Siluet bersih yang mudah dipadukan, terinspirasi dari gaya urban Asia.
+                            </p>
+                        </div>
+                    </article>
+                </div>
+
+                {{-- Card 3 — customer satisfaction --}}
+                <div data-reveal style="--reveal-delay: 370ms">
+                    <button type="button" data-toast="Rating 4.9/5.0 dari 12.400+ ulasan pelanggan terverifikasi"
+                            class="group flex h-full min-h-[400px] w-full cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] bg-[#1e3454] p-7 text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 md:p-9 lg:min-h-[450px]">
+                        <span class="block">
+                            <span class="block text-2xl font-normal tracking-tight text-white md:text-[26px]">Kepuasan Pelanggan</span>
+                            <span class="mt-2.5 block max-w-xs text-xs leading-relaxed text-white/75 md:text-sm">
+                                Dipercaya lebih dari 50.000 pelanggan di 34 provinsi setiap harinya.
+                            </span>
+                        </span>
+                        <span class="mt-8 flex w-full items-end justify-between gap-4">
+                            <span class="block h-36 w-32 shrink-0 overflow-hidden rounded-2xl bg-[#dcd8cf] md:h-40 md:w-36">
+                                <img src="{{ asset('images/products/linen-overshirt-sand.jpg') }}" alt="Pelanggan SAFIR mengenakan Linen Overshirt" loading="lazy"
+                                     class="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105">
+                            </span>
+                            <span class="block text-right">
+                                <span class="block text-5xl leading-none font-light tracking-tight text-white md:text-6xl">4.9</span>
+                                <span class="mt-2 block text-xs text-white/70">dari 12.400 ulasan</span>
+                            </span>
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <x-product-quick-view />
 
     {{-- Toast stack --}}
