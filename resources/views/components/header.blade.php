@@ -1,4 +1,4 @@
-@props(['active' => 'beranda'])
+@props(['active' => 'beranda', 'variant' => 'dark'])
 
 @php
     $menu = [
@@ -9,9 +9,30 @@
         'travel-gear' => 'Travel Gear',
         'tentang-kami' => 'Tentang Kami',
     ];
-    $activeClass = 'bg-white text-neutral-900 font-medium';
-    $idleClass = 'text-white hover:bg-white/15';
-    $iconBtn = 'h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/25 text-white backdrop-blur-md transition hover:bg-white hover:text-neutral-900 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+    // Real URLs so the menu also works from other pages; on the homepage app.js intercepts and smooth-scrolls.
+    $home = url('/');
+    $hrefs = [
+        'beranda' => $home,
+        'koleksi' => $home.'#produk-terbaru',
+        'pria' => $home.'?kategori=baju#koleksi-pilihan',
+        'wanita' => $home.'?kategori=outer#koleksi-pilihan',
+        'travel-gear' => $home.'?kategori=jaket-travel#koleksi-pilihan',
+        'tentang-kami' => $home.'#tentang-kami',
+    ];
+
+    // 'dark' = floating over the hero photo (homepage); 'light' = on a white page (e.g. /keranjang).
+    $light = $variant === 'light';
+    $onCartPage = request()->routeIs('cart');
+
+    $wordmarkClass = $light ? 'text-neutral-900' : 'text-white';
+    $navBarClass = $light ? 'border-neutral-200/70 bg-[#efeeea]' : 'border-white/15 bg-black/25 backdrop-blur-md';
+    $activeClass = $light ? 'bg-white text-neutral-900 font-medium shadow-sm' : 'bg-white text-neutral-900 font-medium';
+    $idleClass = $light ? 'text-neutral-700 hover:bg-white/70 hover:text-neutral-900' : 'text-white hover:bg-white/15';
+    $iconBtn = $light
+        ? 'h-11 w-11 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-900 transition hover:border-neutral-900 hover:bg-neutral-900 hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900'
+        : 'h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/25 text-white backdrop-blur-md transition hover:bg-white hover:text-neutral-900 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+    $bagActiveClass = 'h-11 w-11 items-center justify-center rounded-full border border-neutral-900 bg-neutral-900 text-white transition hover:bg-neutral-700 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+    $badgeClass = $light ? 'bg-[#1e3454] text-white ring-2 ring-white' : 'bg-white text-neutral-900 shadow-md ring-1 ring-black/10';
     $icons = [
         'search' => '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
         'bag' => '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
@@ -24,16 +45,16 @@
 <header data-header class="absolute inset-x-0 top-0 z-30 px-5 pt-5 md:px-8 md:pt-7 lg:px-10 lg:pt-8">
     <div class="relative flex items-center justify-between gap-4">
         {{-- Wordmark --}}
-        <a href="{{ url('/') }}" data-nav="beranda" data-nav-label="Beranda" class="font-serif text-2xl tracking-[0.2em] text-white uppercase lg:text-[28px]" aria-label="SAFIR — Beranda">
+        <a href="{{ url('/') }}" data-nav="beranda" data-nav-label="Beranda" class="font-serif text-2xl tracking-[0.2em] {{ $wordmarkClass }} uppercase lg:text-[28px]" aria-label="SAFIR — Beranda">
             Safir
         </a>
 
         {{-- Desktop pill nav --}}
         <nav aria-label="Navigasi utama" class="absolute left-1/2 hidden -translate-x-1/2 lg:block">
-            <ul class="flex items-center gap-1 rounded-full border border-white/15 bg-black/25 p-1.5 backdrop-blur-md">
+            <ul class="flex items-center gap-1 rounded-full border {{ $navBarClass }} p-1.5">
                 @foreach ($menu as $key => $label)
                     <li>
-                        <a href="#{{ $key }}" data-nav="{{ $key }}" data-nav-label="{{ $label }}"
+                        <a href="{{ $hrefs[$key] }}" data-nav="{{ $key }}" data-nav-label="{{ $label }}"
                            @if ($key === $active) aria-current="page" @endif
                            data-active-class="{{ $activeClass }}" data-idle-class="{{ $idleClass }}"
                            class="{{ $key === $active ? $activeClass : $idleClass }} block rounded-full px-5 py-2.5 text-sm whitespace-nowrap transition duration-300 xl:px-6">
@@ -49,11 +70,19 @@
             <button type="button" data-open-overlay="search" class="{{ $iconBtn }} hidden sm:inline-flex" aria-label="Cari" aria-haspopup="dialog">
                 {!! $svg('search') !!}
             </button>
-            <button type="button" data-open-overlay="cart" data-cart-button class="{{ $iconBtn }} relative inline-flex" aria-label="Keranjang belanja" aria-haspopup="dialog">
-                {!! $svg('bag') !!}
-                <span data-cart-badge hidden aria-hidden="true"
-                      class="pointer-events-none absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[10px] leading-none font-semibold text-neutral-900 shadow-md ring-1 ring-black/10">0</span>
-            </button>
+            @php
+                $badge = '<span data-cart-badge hidden aria-hidden="true" class="pointer-events-none absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold '.$badgeClass.'">0</span>';
+            @endphp
+            @if ($onCartPage)
+                {{-- Already on the cart page: the bag is highlighted (solid black) and is a plain link. --}}
+                <a href="{{ route('cart') }}" data-cart-button aria-current="page" class="{{ $bagActiveClass }} relative inline-flex" aria-label="Keranjang belanja">
+                    {!! $svg('bag') !!}{!! $badge !!}
+                </a>
+            @else
+                <button type="button" data-open-overlay="cart" data-cart-button class="{{ $iconBtn }} relative inline-flex" aria-label="Keranjang belanja" aria-haspopup="dialog">
+                    {!! $svg('bag') !!}{!! $badge !!}
+                </button>
+            @endif
             <button type="button" data-open-overlay="account" class="{{ $iconBtn }} hidden sm:inline-flex" aria-label="Akun saya" aria-haspopup="dialog">
                 {!! $svg('user') !!}
             </button>
@@ -74,7 +103,7 @@
             <ul class="flex flex-col gap-1">
                 @foreach ($menu as $key => $label)
                     <li>
-                        <a href="#{{ $key }}" data-nav="{{ $key }}" data-nav-label="{{ $label }}"
+                        <a href="{{ $hrefs[$key] }}" data-nav="{{ $key }}" data-nav-label="{{ $label }}"
                            @if ($key === $active) aria-current="page" @endif
                            data-active-class="{{ $activeClass }}" data-idle-class="{{ $idleClass }}"
                            class="{{ $key === $active ? $activeClass : $idleClass }} block rounded-full px-5 py-3 text-sm transition duration-300">
@@ -182,6 +211,10 @@
                         class="mt-4 w-full rounded-full bg-neutral-900 py-3.5 text-sm font-medium text-white transition hover:bg-neutral-700 active:scale-[0.99]">
                     Checkout (Preview)
                 </button>
+                <a href="{{ route('cart') }}"
+                   class="mt-2.5 block w-full rounded-full border border-neutral-200 py-3 text-center text-sm font-medium text-neutral-900 transition hover:border-neutral-900">
+                    Lihat Keranjang
+                </a>
             </div>
         </div>
 

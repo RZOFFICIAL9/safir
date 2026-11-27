@@ -227,19 +227,26 @@ function initNav(closeMenu) {
         });
     };
 
+    // On the homepage the sections exist and we smooth-scroll; on other pages (e.g. /keranjang) the
+    // links simply follow their href (/?kategori=…#koleksi-pilihan etc.).
+    const isHome = Boolean($('[data-spy="beranda"]'));
+
     links.forEach((link) =>
         link.addEventListener('click', (e) => {
-            e.preventDefault();
             const key = link.dataset.nav;
             const route = NAV_ROUTES[key] ?? {};
+            const target = route.filter ? '#koleksi-pilihan' : route.target;
+            if (!isHome || (target && !$(target))) return; // let the browser navigate
+
+            e.preventDefault();
             nav.setActive(key);
             closeMenu();
             nav.lockSpy();
 
             if (route.top) scrollToTop();
-            else if (route.filter && scrollToCollectionAndFilter(route.filter)) nav.lockSpy();
-            else if (route.target && scrollToTarget(route.target)) nav.lockSpy();
-            else toast(`Section ${link.dataset.navLabel} segera hadir`);
+            else if (route.filter) scrollToCollectionAndFilter(route.filter);
+            else scrollToTarget(route.target);
+            nav.lockSpy();
         }),
     );
 
@@ -321,26 +328,74 @@ function initOverlays(closeMenu) {
     return { open, close };
 }
 
+/* ---------------- Local storage helpers ---------------- */
+const store = {
+    get(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw === null ? fallback : JSON.parse(raw);
+        } catch {
+            return fallback;
+        }
+    },
+    set(key, value) {
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch {
+            /* storage unavailable (private mode) — state still works for this visit */
+        }
+    },
+};
+
+/* ---------------- Product variants (dummy catalog data) ---------------- */
+const PRODUCT_COLORS = {
+    'Voyager Parka — Navy': 'Navy',
+    'Linen Overshirt — Sand': 'Sand',
+    'Trail Cargo Pants — Olive': 'Olive',
+    'Weekender Duffel 40L': 'Sand',
+    'Oxford Shirt — White': 'Putih',
+    'Merino Travel Tee': 'Charcoal',
+    'Utility Field Jacket': 'Khaki',
+    'Packable Down Jacket': 'Hitam',
+    'Tapered Chino — Stone': 'Stone',
+    'Convertible Hiking Pants': 'Charcoal',
+    'Bucket Hat — Sand': 'Sand',
+    'Anti-Theft Sling Bag': 'Navy',
+};
+const COLOR_OPTIONS = ['Navy', 'Olive', 'Charcoal', 'Sand', 'Khaki', 'Stone', 'Hitam', 'Putih'];
+const APPAREL_SIZES = ['S', 'M', 'L', 'XL'];
+const defaultColor = (name) => PRODUCT_COLORS[name] ?? 'Standar';
+
+/* ---------------- Wishlist (persisted by product name) ---------------- */
+const WISHLIST_KEY = 'safir:wishlist';
+const wishlist = {
+    all: () => new Set(store.get(WISHLIST_KEY, [])),
+    has(name) {
+        return this.all().has(name);
+    },
+    set(name, on) {
+        const list = this.all();
+        if (on) list.add(name);
+        else list.delete(name);
+        store.set(WISHLIST_KEY, [...list]);
+    },
+};
+
 /* ---------------- Cart (state + badge + drawer) ---------------- */
 const CART_KEY = 'safir:cart';
 
 const cart = {
     items: [],
     listeners: [],
+    loaded: false,
     load() {
-        try {
-            const raw = JSON.parse(localStorage.getItem(CART_KEY) ?? '[]');
-            this.items = Array.isArray(raw) ? raw.filter((i) => i && i.id && i.qty > 0) : [];
-        } catch {
-            this.items = [];
-        }
+        if (this.loaded) return;
+        this.loaded = true;
+        const raw = store.get(CART_KEY, []);
+        this.items = Array.isArray(raw) ? raw.filter((i) => i && i.id && i.qty > 0) : [];
     },
     save() {
-        try {
-            localStorage.setItem(CART_KEY, JSON.stringify(this.items));
-        } catch {
-            /* storage unavailable (private mode) — cart still works for this visit */
-        }
+        store.set(CART_KEY, this.items);
         this.listeners.forEach((fn) => fn(this));
     },
     onChange(fn) {
@@ -352,12 +407,39 @@ const cart = {
     get subtotal() {
         return this.items.reduce((n, i) => n + i.price * i.qty, 0);
     },
-    add({ name, size, price, image }) {
-        const id = `${name}__${size}`;
+    /**
+     * Item shape: { id, name, size, color, price, compare, category, image, qty, selected, stock? }
+     * (older items stored before color/compare existed still work — missing fields fall back below).
+     */
+    makeId: (name, color, size) => `${name}__${color ?? ''}__${size}`,
+    add({ name, size, color = defaultColor(name), price, compare = price, category = '', image, stock }) {
+        const id = this.makeId(name, color, size);
         const existing = this.items.find((i) => i.id === id);
         if (existing) existing.qty += 1;
-        else this.items.push({ id, name, size, price, image, qty: 1 });
+        else this.items.push({ id, name, size, color, price, compare, category, image, qty: 1, selected: true, stock });
         this.save();
+    },
+    update(id, patch) {
+        const item = this.items.find((i) => i.id === id);
+        if (!item) return;
+        Object.assign(item, patch);
+        this.save();
+    },
+    /** Change color/size; merges into an existing line with the same variant. Returns the new id. */
+    changeVariant(id, { color, size }) {
+        const item = this.items.find((i) => i.id === id);
+        if (!item) return id;
+        const next = { color: color ?? item.color, size: size ?? item.size };
+        const newId = this.makeId(item.name, next.color, next.size);
+        const twin = this.items.find((i) => i.id === newId && i !== item);
+        if (twin) {
+            twin.qty += item.qty;
+            this.items = this.items.filter((i) => i !== item);
+        } else {
+            Object.assign(item, next, { id: newId });
+        }
+        this.save();
+        return newId;
     },
     setQty(id, qty) {
         const item = this.items.find((i) => i.id === id);
@@ -458,13 +540,26 @@ function initCart(overlays) {
 
 /* ---------------- Wishlist ---------------- */
 function initWishlist() {
-    $$('[data-wishlist]').forEach((btn) =>
+    const buttons = $$('[data-wishlist]');
+    const nameOf = (btn) => btn.closest('[data-product]')?.dataset.name ?? 'Produk';
+    const paint = (btn, active) => {
+        const name = nameOf(btn);
+        btn.setAttribute('aria-pressed', String(active));
+        btn.setAttribute('aria-label', active ? `Hapus ${name} dari wishlist` : `Tambahkan ${name} ke wishlist`);
+    };
+
+    // Restore hearts saved earlier (including items moved here from the /keranjang page).
+    const saved = wishlist.all();
+    buttons.forEach((btn) => saved.has(nameOf(btn)) && paint(btn, true));
+
+    buttons.forEach((btn) =>
         btn.addEventListener('click', (e) => {
             e.stopPropagation(); // don't open the quick view
-            const name = btn.closest('[data-product]')?.dataset.name ?? 'Produk';
+            const name = nameOf(btn);
             const active = btn.getAttribute('aria-pressed') !== 'true';
-            btn.setAttribute('aria-pressed', String(active));
-            btn.setAttribute('aria-label', active ? `Hapus ${name} dari wishlist` : `Tambahkan ${name} ke wishlist`);
+            wishlist.set(name, active);
+            // The same product can appear in two sections — keep every heart for it in sync.
+            buttons.filter((b) => nameOf(b) === name).forEach((b) => paint(b, active));
             if (!prefersReducedMotion()) {
                 btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], {
                     duration: 320,
@@ -543,7 +638,14 @@ function initQuickView(overlays) {
         if (!currentProduct) return;
         const d = currentProduct.dataset;
         const size = $('[data-size][aria-checked="true"]', modal)?.dataset.size ?? d.sizes.split(',')[0];
-        cart.add({ name: d.name, size, price: parseRupiah(d.price), image: d.image });
+        cart.add({
+            name: d.name,
+            size,
+            price: parseRupiah(d.price),
+            compare: parseRupiah(d.compare),
+            category: d.category,
+            image: d.image,
+        });
         overlays.close();
         toast('Ditambahkan ke keranjang', { label: 'Lihat', onClick: () => overlays.open('cart', $('[data-cart-button]')) });
     });
@@ -612,16 +714,24 @@ function initSearch(overlays, openQuickView) {
         );
     };
 
-    input.addEventListener('input', render);
+    // Pages without product cards (e.g. /keranjang) hand the query over to the homepage search.
+    const searchOnHome = (q) => {
+        window.location.href = `${$('[data-header] a[data-nav="beranda"]')?.href ?? '/'}?cari=${encodeURIComponent(q)}`;
+    };
+
+    input.addEventListener('input', () => index.length && render());
     form.addEventListener('submit', (e) => {
         e.preventDefault();
+        const q = input.value.trim();
+        if (!index.length) return q ? searchOnHome(q) : undefined;
         render();
         if (matches[0]) choose(matches[0]);
-        else if (input.value.trim()) toast('Produk tidak ditemukan');
+        else if (q) toast('Produk tidak ditemukan');
     });
 
     $$('[data-search-term]', modal).forEach((btn) =>
         btn.addEventListener('click', () => {
+            if (!index.length) return searchOnHome(btn.dataset.searchTerm);
             input.value = btn.dataset.searchTerm;
             render();
             input.focus();
@@ -633,6 +743,272 @@ function initSearch(overlays, openQuickView) {
         input.value = '';
         render();
     });
+
+    // Arriving from another page with ?cari=… → open the search with that query.
+    const incoming = new URLSearchParams(window.location.search).get('cari');
+    if (incoming && index.length) {
+        overlays.open('search');
+        input.value = incoming;
+        render();
+    }
+}
+
+/** Arriving with ?kategori=… (navbar/footer links from other pages) pre-selects the filter tab. */
+function initUrlFilter() {
+    const key = new URLSearchParams(window.location.search).get('kategori');
+    if (key && $('#koleksi-pilihan')) applyCollectionFilter(normalizeFilter(key));
+}
+
+/* ---------------- /keranjang page ---------------- */
+const FREE_SHIPPING_MIN = 500000;
+const SHIPPING_FEE = 25000;
+const GIFT_WRAP_FEE = 15000;
+const VOUCHER_KEY = 'safir:voucher';
+const VOUCHERS = {
+    SAFIR10: { pct: 0.1, desc: 'Diskon 10% pembelian pertama' },
+    TRAVEL20: { pct: 0.2, desc: 'Diskon 20% koleksi travel' },
+};
+
+function initCartPage() {
+    const page = $('[data-cart-page]');
+    if (!page) return;
+
+    const el = (name) => $(`[data-cp-${name}]`, page);
+    const list = el('items');
+    const template = el('item-template');
+    const selectAll = el('select-all');
+    const giftBox = el('gift');
+    const voucherForm = el('voucher-form');
+
+    // Seed the reference items so the page isn't empty on a first visit.
+    if (cart.items.length === 0) {
+        const img = (file) => `${page.dataset.productImages}/${file}`;
+        cart.items = [
+            { name: 'Voyager Parka — Navy', category: 'Jaket Travel', price: 1290000, compare: 1590000, color: 'Navy', size: 'M', qty: 1, stock: 4, image: img('voyager-parka-navy.jpg') },
+            { name: 'Trail Cargo Pants — Olive', category: 'Celana', price: 489000, compare: 589000, color: 'Olive', size: 'L', qty: 1, image: img('trail-cargo-pants-olive.jpg') },
+            { name: 'Merino Travel Tee', category: 'Baju', price: 359000, compare: 429000, color: 'Charcoal', size: 'M', qty: 2, image: img('merino-travel-tee.jpg') },
+        ].map((i) => ({ ...i, id: cart.makeId(i.name, i.color, i.size), selected: true }));
+        cart.save();
+    }
+
+    // Voucher: SAFIR10 is active by default until the shopper removes it.
+    let voucher = store.get(VOUCHER_KEY, 'SAFIR10');
+    if (voucher && !VOUCHERS[voucher]) voucher = '';
+    let giftWrap = false;
+
+    const isSelected = (i) => i.selected !== false;
+
+    const optionsFor = (current, all) => (all.includes(current) ? all : [current, ...all]);
+
+    const fillSelect = (select, options, value) => {
+        select.replaceChildren(
+            ...options.map((o) => {
+                const opt = document.createElement('option');
+                opt.value = o;
+                opt.textContent = o;
+                opt.selected = o === value;
+                return opt;
+            }),
+        );
+    };
+
+    const animateOut = (li, done) => {
+        if (prefersReducedMotion()) return done();
+        li.animate(
+            [
+                { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+                { opacity: 0, transform: 'translate3d(-16px, 0, 0)' },
+            ],
+            { duration: 220, easing: 'ease-in', fill: 'forwards' },
+        ).finished.then(done);
+    };
+
+    const renderRow = (item) => {
+        const li = template.content.firstElementChild.cloneNode(true);
+        li.dataset.id = item.id;
+        const q = (name) => $(`[data-cp-${name}]`, li);
+
+        const check = q('select');
+        check.checked = isSelected(item);
+        check.setAttribute('aria-label', `Pilih ${item.name}`);
+        check.addEventListener('change', () => cart.update(item.id, { selected: check.checked }));
+
+        const img = q('image');
+        img.src = item.image;
+        img.alt = item.name;
+        q('category').textContent = item.category || '';
+        q('name').textContent = item.name;
+        q('price').textContent = formatRupiah(item.price);
+        const compare = item.compare ?? item.price;
+        q('compare').textContent = compare > item.price ? formatRupiah(compare) : '';
+
+        if (item.stock) {
+            q('stock').hidden = false;
+            q('stock-text').textContent = `Sisa ${item.stock} stok`;
+        }
+
+        const color = q('color');
+        fillSelect(color, optionsFor(item.color ?? defaultColor(item.name), COLOR_OPTIONS), item.color ?? defaultColor(item.name));
+        color.setAttribute('aria-label', `Warna ${item.name}`);
+        color.addEventListener('change', () => {
+            cart.changeVariant(item.id, { color: color.value });
+            toast(`Warna ${item.name} diubah ke ${color.value}`);
+        });
+
+        const size = q('size');
+        fillSelect(size, item.size === 'One Size' ? ['One Size'] : optionsFor(item.size, APPAREL_SIZES), item.size);
+        size.disabled = item.size === 'One Size';
+        size.setAttribute('aria-label', `Ukuran ${item.name}`);
+        size.addEventListener('change', () => {
+            cart.changeVariant(item.id, { size: size.value });
+            toast(`Ukuran ${item.name} diubah ke ${size.value}`);
+        });
+
+        q('qty').textContent = item.qty;
+        const dec = q('dec');
+        dec.disabled = item.qty <= 1;
+        dec.classList.toggle('opacity-40', item.qty <= 1);
+        dec.setAttribute('aria-label', `Kurangi jumlah ${item.name}`);
+        dec.addEventListener('click', () => item.qty > 1 && cart.setQty(item.id, item.qty - 1));
+        const inc = q('inc');
+        inc.setAttribute('aria-label', `Tambah jumlah ${item.name}`);
+        inc.addEventListener('click', () => {
+            if (item.stock && item.qty >= item.stock) return toast(`Stok ${item.name} tersisa ${item.stock}`);
+            cart.setQty(item.id, item.qty + 1);
+        });
+
+        q('line-total').textContent = formatRupiah(item.price * item.qty);
+
+        q('wishlist').addEventListener('click', () =>
+            animateOut(li, () => {
+                wishlist.set(item.name, true);
+                cart.remove(item.id);
+                toast('Dipindahkan ke Wishlist');
+            }),
+        );
+        q('remove').addEventListener('click', () =>
+            animateOut(li, () => {
+                cart.remove(item.id);
+                toast(`${item.name} dihapus dari keranjang`);
+            }),
+        );
+        return li;
+    };
+
+    const setShipText = (free, remaining) => {
+        const p = el('ship-text');
+        const strong = document.createElement('strong');
+        strong.className = 'font-semibold';
+        strong.textContent = 'Gratis Ongkir';
+        p.replaceChildren(
+            ...(free
+                ? ['Yeay! Kamu dapat ', strong, ' untuk pesanan ini.']
+                : [`Tambah ${formatRupiah(remaining)} lagi untuk dapat `, strong]),
+        );
+    };
+
+    const render = () => {
+        const items = cart.items;
+        const empty = items.length === 0;
+        el('content').hidden = empty;
+        el('empty').hidden = !empty;
+
+        const chosen = items.filter(isSelected);
+        const count = chosen.reduce((n, i) => n + i.qty, 0);
+        el('count').textContent = `${count} item`;
+        if (empty) return;
+
+        // Rows (restore keyboard focus to the same control after re-rendering).
+        const active = document.activeElement;
+        const activeRow = active?.closest?.('[data-cp-item]')?.dataset.id;
+        const activeAttr = activeRow && [...active.attributes].find((a) => a.name.startsWith('data-cp-'))?.name;
+        list.replaceChildren(...items.map(renderRow));
+        if (activeRow && activeAttr) {
+            const again = $$('[data-cp-item]', list).find((li) => li.dataset.id === activeRow);
+            $(`[${activeAttr}]`, again ?? document.createElement('div'))?.focus({ preventScroll: true });
+        }
+
+        el('lines').textContent = items.length;
+        selectAll.checked = chosen.length === items.length;
+        selectAll.indeterminate = chosen.length > 0 && chosen.length < items.length;
+
+        // Money
+        const subtotal = chosen.reduce((n, i) => n + i.price * i.qty, 0);
+        const savings = chosen.reduce((n, i) => n + Math.max(0, (i.compare ?? i.price) - i.price) * i.qty, 0);
+        const discount = voucher ? Math.round(subtotal * VOUCHERS[voucher].pct) : 0;
+        const gift = giftWrap && count > 0 ? GIFT_WRAP_FEE : 0;
+        const freeShipping = subtotal >= FREE_SHIPPING_MIN;
+        const shipping = count === 0 || freeShipping ? 0 : SHIPPING_FEE;
+        const total = subtotal - discount + gift + shipping;
+
+        // Free-shipping banner
+        const progress = Math.min(1, subtotal / FREE_SHIPPING_MIN);
+        setShipText(freeShipping, FREE_SHIPPING_MIN - subtotal);
+        el('ship-bar').style.width = `${progress * 100}%`;
+        el('ship-progress').setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+
+        // Summary
+        el('sum-count').textContent = count;
+        el('subtotal').textContent = formatRupiah(subtotal);
+        el('savings').textContent = `-${formatRupiah(savings)}`;
+        el('voucher-row').hidden = !voucher;
+        el('voucher-label').textContent = voucher;
+        el('discount').textContent = `-${formatRupiah(discount)}`;
+        el('gift-row').hidden = !gift;
+
+        const shipValue = el('ship-value');
+        el('ship-strike').hidden = !(freeShipping && count > 0);
+        shipValue.textContent = freeShipping && count > 0 ? 'Gratis' : formatRupiah(shipping);
+        shipValue.classList.toggle('text-[#1e3454]', freeShipping && count > 0);
+        shipValue.classList.toggle('text-neutral-900', !(freeShipping && count > 0));
+
+        el('total').textContent = formatRupiah(total);
+
+        // Voucher banner
+        el('voucher-active').hidden = !voucher;
+        if (voucher) {
+            el('voucher-code').textContent = voucher;
+            el('voucher-desc').textContent = VOUCHERS[voucher].desc;
+        }
+    };
+
+    selectAll.addEventListener('change', () => {
+        cart.items.forEach((i) => (i.selected = selectAll.checked));
+        cart.save();
+    });
+
+    giftBox.addEventListener('change', () => {
+        giftWrap = giftBox.checked;
+        render();
+        toast(giftWrap ? 'Bungkus hadiah ditambahkan (+Rp 15.000)' : 'Bungkus hadiah dibatalkan');
+    });
+
+    voucherForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const code = voucherForm.code.value.trim().toUpperCase();
+        if (!VOUCHERS[code]) return toast('Kode voucher tidak valid');
+        voucher = code;
+        store.set(VOUCHER_KEY, voucher);
+        voucherForm.code.value = '';
+        render();
+        toast(`Voucher ${code} berhasil dipakai`);
+    });
+
+    el('voucher-remove').addEventListener('click', () => {
+        const old = voucher;
+        voucher = '';
+        store.set(VOUCHER_KEY, '');
+        render();
+        toast(`Voucher ${old} dilepas`);
+    });
+
+    el('checkout').addEventListener('click', () => {
+        const any = cart.items.some((i) => isSelected(i) && i.qty > 0);
+        toast(any ? 'Menuju halaman Checkout (preview)' : 'Pilih minimal 1 produk untuk checkout');
+    });
+
+    cart.onChange(render);
+    render();
 }
 
 /* ---------------- Category carousel dots ---------------- */
@@ -919,9 +1295,12 @@ document.addEventListener('DOMContentLoaded', () => {
     initCollectionLinks();
     initScrollLinks();
     initWishlist();
+    cart.load();
     initCart(overlays);
+    initCartPage();
     const openQuickView = initQuickView(overlays);
     initSearch(overlays, openQuickView);
+    initUrlFilter();
     initCategoryDots();
     initTestimonials();
     initNewsletter();

@@ -656,6 +656,4 @@
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
     </button>
 
-    {{-- Toast stack --}}
-    <div data-toast-region aria-live="polite" class="pointer-events-none fixed inset-x-0 top-24 z-[60] md:top-28 flex flex-col items-center gap-2 px-4"></div>
 @endsection

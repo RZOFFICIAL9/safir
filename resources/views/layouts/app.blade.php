@@ -21,5 +21,8 @@
         <x-footer />
 
         @stack('overlays')
+
+        {{-- Toast stack (shared by every page) --}}
+        <div data-toast-region aria-live="polite" class="pointer-events-none fixed inset-x-0 top-24 z-[60] flex flex-col items-center gap-2 px-4 md:top-28"></div>
     </body>
 </html>
