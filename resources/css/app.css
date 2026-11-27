@@ -30,6 +30,43 @@
     .delay-700 { animation-delay: 700ms; }
 }
 
+/*
+ * Hero photo framing.
+ * On desktop the photo is fitted to the hero HEIGHT (never cropped top/bottom,
+ * so the model is always visible head to sneakers) and anchored right. When the
+ * hero is wider than the photo, the empty left side is filled with a gradient
+ * sampled from the photo's own wall + floor edge, and the photo's left edge is
+ * feathered into it so there is no visible seam.
+ */
+.hero-backdrop {
+    background-image: linear-gradient(
+        to bottom,
+        rgb(196 207 211) 0%,
+        rgb(170 188 192) 13%,
+        rgb(148 172 176) 32.5%,
+        rgb(134 159 163) 52%,
+        rgb(125 149 153) 72%,
+        rgb(122 143 148) 82.4%,
+        rgb(92 109 110) 83%,
+        rgb(149 158 153) 84%,
+        rgb(161 168 160) 86%,
+        rgb(185 188 181) 91%,
+        rgb(204 203 198) 100%
+    );
+}
+
+@media (min-width: 1024px) {
+    .hero-photo {
+        inset: 0 0 0 auto;
+        width: auto;
+        max-width: none;
+        height: 100%;
+        object-fit: contain;
+        -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14%);
+        mask-image: linear-gradient(to right, transparent 0, #000 14%);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .animate-fade-up {
         animation: none;
