@@ -440,6 +440,112 @@
         </div>
     </section>
 
+    {{-- ============ Dirancang untuk Perjalanan (bento promo) ============ --}}
+    @php
+        // Photo cards open the existing Quick View — reuse the product data from "Koleksi Pilihan".
+        $bentoProducts = collect($curated)->keyBy('name');
+        $bentoQuickView = function (string $name) use ($bentoProducts, $curatedBadgeClass) {
+            $p = $bentoProducts[$name];
+
+            return [
+                'name' => $p['name'],
+                'category' => $p['category'],
+                'description' => $p['description'],
+                'price' => $p['price'],
+                'compare' => $p['compare'],
+                'image' => asset('images/'.$p['image']),
+                'badge' => $p['badge'],
+                'badge-class' => $curatedBadgeClass[$p['badge']],
+                'sizes' => implode(',', $p['sizes']),
+            ];
+        };
+        $ctaPill = 'group/cta inline-flex items-center gap-4 whitespace-nowrap rounded-full bg-neutral-900 py-2 pr-2 pl-5 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]';
+        $ctaArrow = '<span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover/cta:rotate-45"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></span>';
+        $photoCard = 'group relative block h-[360px] w-full cursor-pointer overflow-hidden rounded-[24px] bg-[#dcd8cf] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 sm:h-[420px] lg:h-full';
+        $zoomImg = 'h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105';
+    @endphp
+
+    <section id="dirancang-untuk-perjalanan" class="scroll-mt-6 bg-white py-16 md:py-24" aria-labelledby="dirancang-title">
+        <div class="mx-auto max-w-[1440px] px-5 md:px-10">
+            <div data-reveal>
+                <h2 id="dirancang-title" class="text-4xl font-normal tracking-tight text-neutral-900 md:text-5xl">Dirancang untuk Perjalanan</h2>
+                <p class="mt-3 max-w-md text-sm leading-relaxed text-neutral-500 md:text-base">
+                    Perlengkapan yang siap menemanimu dari terminal keberangkatan hingga jalur pendakian.
+                </p>
+            </div>
+
+            <div class="mt-10 space-y-5 md:mt-12 md:space-y-6">
+                {{-- Row 1 --}}
+                <div class="grid grid-cols-1 gap-5 md:gap-6 lg:h-[420px] lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)]">
+                    {{-- Row 1 left — Convertible Hiking Pants (quick view) --}}
+                    <div data-reveal style="--reveal-delay: 100ms" class="lg:col-span-4">
+                        @php $qv = $bentoQuickView('Convertible Hiking Pants'); @endphp
+                        <article data-product class="h-full"
+                                 @foreach ($qv as $attr => $value) data-{{ $attr }}="{{ $value }}" @endforeach>
+                            <button type="button" data-quickview class="{{ $photoCard }}" aria-label="Lihat cepat {{ $qv['name'] }}">
+                                <img src="{{ $qv['image'] }}" alt="{{ $qv['name'] }}" loading="lazy" class="{{ $zoomImg }} object-top">
+                            </button>
+                        </article>
+                    </div>
+
+                    {{-- Row 1 right — promo split --}}
+                    <div data-reveal style="--reveal-delay: 200ms" class="lg:col-span-8">
+                        <div class="group relative grid h-full min-h-[360px] grid-cols-1 items-stretch overflow-hidden rounded-[24px] bg-[#dce4ec] md:grid-cols-12">
+                            <div class="relative h-64 overflow-hidden bg-[#c9c3b8] sm:h-80 md:col-span-7 md:h-auto">
+                                <img src="{{ asset('images/products/packable-down-jacket.jpg') }}" alt="Packable Down Jacket hitam" loading="lazy" class="{{ $zoomImg }} absolute inset-0 object-center">
+                            </div>
+                            <div class="relative flex h-full items-center justify-center bg-[#dce4ec] p-6 md:col-span-5">
+                                <div class="relative z-10 w-full max-w-xs rounded-2xl bg-white/95 p-6 shadow-sm backdrop-blur-sm md:-ml-16 md:p-8 md:w-[calc(100%+4rem)]">
+                                    <p class="text-[10px] font-semibold tracking-[0.12em] text-neutral-500 uppercase md:text-[11px]">Promo Akhir Tahun</p>
+                                    <h3 class="mt-2 text-3xl font-normal tracking-tight text-neutral-900 md:text-4xl">Diskon 30%</h3>
+                                    <p class="mt-2.5 text-xs leading-relaxed text-neutral-500 md:text-sm">Untuk seluruh koleksi Jaket Travel. Berlaku hingga 31 Desember.</p>
+                                    <button type="button" class="{{ $ctaPill }} mt-5"
+                                            data-scroll-to="#koleksi-pilihan" data-activate-filter="jaket-travel"
+                                            data-toast="Promo Akhir Tahun: Diskon 30% untuk koleksi Jaket Travel">
+                                        Lihat Promo {!! $ctaArrow !!}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Row 2 --}}
+                <div class="grid grid-cols-1 gap-5 md:gap-6 lg:h-[420px] lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)]">
+                    {{-- Row 2 left — editorial split --}}
+                    <div data-reveal style="--reveal-delay: 100ms" class="lg:col-span-8">
+                        <div class="group relative grid h-full min-h-[360px] grid-cols-1 items-stretch overflow-hidden rounded-[24px] bg-[#eeedea] md:grid-cols-12">
+                            <div class="relative order-2 flex h-full items-center justify-center bg-[#eeedea] p-6 md:order-1 md:col-span-5">
+                                <div class="relative z-10 w-full max-w-xs rounded-2xl bg-white/95 p-6 shadow-sm backdrop-blur-sm md:-mr-16 md:p-8 md:w-[calc(100%+4rem)]">
+                                    <h3 class="text-2xl leading-tight font-normal tracking-tight text-neutral-900 md:text-3xl">Siap Berangkat<br>Kapan Saja.</h3>
+                                    <p class="mt-2.5 text-xs leading-relaxed text-neutral-500 md:text-sm">Packing list lengkap dalam satu tempat — ringan, ringkas, dan tahan cuaca.</p>
+                                    <button type="button" class="{{ $ctaPill }} mt-5"
+                                            data-scroll-to="#koleksi-pilihan" data-toast="Menampilkan koleksi perjalanan SAFIR">
+                                        Belanja Sekarang {!! $ctaArrow !!}
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="relative order-1 h-64 overflow-hidden sm:h-80 md:order-2 md:col-span-7 md:h-auto">
+                                <img src="{{ asset('images/features/packing-flatlay.jpg') }}" alt="Flat-lay packing list: jaket navy, kaos, chino, sneakers, pouch, paspor, dan kacamata" loading="lazy" class="{{ $zoomImg }} absolute inset-0 object-center">
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Row 2 right — Bucket Hat (quick view) --}}
+                    <div data-reveal style="--reveal-delay: 200ms" class="lg:col-span-4">
+                        @php $qv = $bentoQuickView('Bucket Hat — Sand'); @endphp
+                        <article data-product class="h-full"
+                                 @foreach ($qv as $attr => $value) data-{{ $attr }}="{{ $value }}" @endforeach>
+                            <button type="button" data-quickview class="{{ $photoCard }}" aria-label="Lihat cepat {{ $qv['name'] }}">
+                                <img src="{{ $qv['image'] }}" alt="{{ $qv['name'] }}" loading="lazy" class="{{ $zoomImg }} object-center">
+                            </button>
+                        </article>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <x-product-quick-view />
 
     {{-- Toast stack --}}

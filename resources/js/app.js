@@ -359,6 +359,11 @@ function initCategoryFilter() {
     };
 
     tabs.forEach((tab) => tab.addEventListener('click', () => apply(tab.dataset.filter)));
+
+    // Buttons elsewhere (e.g. the "Lihat Promo" bento CTA) can pre-select a filter tab.
+    $$('[data-activate-filter]').forEach((btn) =>
+        btn.addEventListener('click', () => apply(btn.dataset.activateFilter)),
+    );
 }
 
 /* ---------------- Scroll reveal ---------------- */
