@@ -17,5 +17,7 @@
     </head>
     <body class="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 antialiased">
         @yield('content')
+
+        <x-footer />
     </body>
 </html>

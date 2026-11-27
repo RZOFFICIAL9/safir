@@ -71,8 +71,9 @@ function scrollToTarget(selector) {
 function initScrollLinks() {
     $$('[data-scroll-to]').forEach((btn) =>
         btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            scrollToTarget(btn.dataset.scrollTo);
+            // Only hijack the click when the target is on this page; links (e.g. in the footer)
+            // otherwise fall back to their href.
+            if (scrollToTarget(btn.dataset.scrollTo)) e.preventDefault();
         }),
     );
 }
