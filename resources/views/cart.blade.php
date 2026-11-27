@@ -168,6 +168,76 @@
                 </a>
             </div>
 
+            {{-- ===== Trust badges ===== --}}
+            @php
+                $trust = [
+                    ['title' => 'Gratis ongkir', 'desc' => 'Min. belanja Rp 500.000',
+                     'icon' => '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>'],
+                    ['title' => 'Retur 14 hari', 'desc' => 'Tukar ukuran tanpa biaya',
+                     'icon' => '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>'],
+                    ['title' => 'Garansi 1 tahun', 'desc' => 'Untuk cacat jahitan',
+                     'icon' => '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>'],
+                ];
+            @endphp
+            <ul class="mt-12 grid grid-cols-1 gap-4 md:mt-16 md:grid-cols-3 md:gap-5" aria-label="Keunggulan belanja di SAFIR">
+                @foreach ($trust as $i => $t)
+                    <li data-reveal style="--reveal-delay: {{ $i * 90 }}ms" class="flex items-center gap-4 rounded-2xl border border-neutral-200/80 bg-white p-4 md:p-5">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e4ecf4] text-[#1e3454]">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $t['icon'] !!}</svg>
+                        </span>
+                        <div>
+                            <p class="text-sm font-medium text-neutral-900">{{ $t['title'] }}</p>
+                            <p class="mt-0.5 text-xs text-neutral-500">{{ $t['desc'] }}</p>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+
+            {{-- ===== Mungkin Kamu Suka (cross-sell; wired to Quick View, Wishlist and the cart state) ===== --}}
+            @php
+                $apparel = ['S', 'M', 'L', 'XL'];
+                $recommended = [
+                    ['badge' => 'Terlaris', 'badgeClass' => 'bg-[#1e3454] text-white', 'category' => 'Outer', 'name' => 'Linen Overshirt — Sand',
+                     'description' => 'Overshirt linen breathable untuk cuaca tropis.', 'price' => 'Rp 549.000', 'compare' => 'Rp 649.000',
+                     'image' => 'linen-overshirt-sand.jpg', 'sizes' => $apparel],
+                    ['badge' => 'Baru', 'badgeClass' => 'bg-white text-neutral-900', 'category' => 'Aksesoris', 'name' => 'Bucket Hat — Sand',
+                     'description' => 'Topi bucket dengan perlindungan UV 50+ dan tali dagu.', 'price' => 'Rp 189.000', 'compare' => 'Rp 229.000',
+                     'image' => 'bucket-hat-sand.jpg', 'sizes' => ['One Size']],
+                    ['badge' => 'Diskon 15%', 'badgeClass' => 'bg-neutral-900 text-white', 'category' => 'Aksesoris', 'name' => 'Anti-Theft Sling Bag',
+                     'description' => 'Tas selempang dengan ritsleting tersembunyi.', 'price' => 'Rp 399.000', 'compare' => 'Rp 479.000',
+                     'image' => 'anti-theft-sling-bag.jpg', 'sizes' => ['One Size']],
+                    ['badge' => 'Baru', 'badgeClass' => 'bg-white text-neutral-900', 'category' => 'Jaket Travel', 'name' => 'Packable Down Jacket',
+                     'description' => 'Jaket bulu angsa ringan yang bisa dilipat ke sakunya sendiri.', 'price' => 'Rp 1.490.000', 'compare' => 'Rp 1.790.000',
+                     'image' => 'packable-down-jacket.jpg', 'sizes' => $apparel],
+                ];
+            @endphp
+            <section class="mt-16 md:mt-20" aria-labelledby="rekomendasi-title">
+                <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+                    <div data-reveal>
+                        <h2 id="rekomendasi-title" class="text-3xl font-normal tracking-tight text-neutral-900 md:text-5xl">Mungkin Kamu Suka</h2>
+                        <p class="mt-2.5 text-sm text-neutral-500 md:text-base">Pilihan pelengkap untuk isi keranjangmu.</p>
+                    </div>
+                    <div data-reveal style="--reveal-delay: 100ms">
+                        <a href="{{ url('/') }}#koleksi-pilihan"
+                           class="group inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]">
+                            Lihat Semua
+                            <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:rotate-45">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                            </span>
+                        </a>
+                    </div>
+                </div>
+
+                <ul class="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                    @foreach ($recommended as $i => $product)
+                        <li data-reveal style="--reveal-delay: {{ 120 + $i * 100 }}ms">
+                            <x-product-card :badge-class="$product['badgeClass']"
+                                            :product="array_merge($product, ['image' => asset('images/products/'.$product['image'])])" />
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+
             {{-- Row template (cloned by app.js) --}}
             <template data-cp-item-template>
                 <li data-cp-item class="flex items-start gap-3 border-b border-neutral-200 py-6 sm:items-center sm:gap-4 md:gap-6">
@@ -229,4 +299,6 @@
             </template>
         </main>
     </div>
+
+    <x-product-quick-view />
 @endsection
