@@ -196,6 +196,79 @@
         </div>
     </section>
 
+    {{-- ============ Lengkapi Gaya Perjalananmu (Kategori) ============ --}}
+    @php
+        $categories = [
+            ['name' => 'Baju', 'count' => 42, 'image' => 'categories/baju.jpg'],
+            ['name' => 'Outer', 'count' => 18, 'image' => 'categories/outer.jpg'],
+            ['name' => 'Jaket Travel', 'count' => 24, 'image' => 'products/voyager-parka-navy.jpg'],
+            ['name' => 'Celana', 'count' => 31, 'image' => 'categories/celana.jpg'],
+            ['name' => 'Aksesoris', 'count' => 56, 'image' => 'products/weekender-duffel-40l.jpg'],
+        ];
+        $swatches = ['#c7baa8', '#8fa3b5', '#a68c7c', '#58697c'];
+    @endphp
+
+    <section id="kategori-koleksi" class="scroll-mt-6 bg-white px-3 pb-12 md:px-5 md:pb-20" aria-labelledby="kategori-koleksi-title">
+        <div class="rounded-[28px] bg-[#f4f3ef] px-5 py-16 md:px-10 md:py-24 lg:px-14">
+            <div class="text-center">
+                <div data-reveal class="mb-6 flex items-center justify-center -space-x-1.5" aria-hidden="true">
+                    @foreach ($swatches as $color)
+                        <span class="h-7 w-7 rounded-full border-2 border-[#f4f3ef]" style="background-color: {{ $color }}"></span>
+                    @endforeach
+                </div>
+                <h2 id="kategori-koleksi-title" data-reveal style="--reveal-delay: 60ms" class="text-center text-3xl font-normal tracking-tight text-neutral-900 md:text-5xl">
+                    Lengkapi Gaya Perjalananmu
+                </h2>
+                <p data-reveal style="--reveal-delay: 120ms" class="mx-auto mt-4 max-w-xl text-center text-sm leading-relaxed text-neutral-500 md:text-base">
+                    Dari baju harian sampai jaket untuk cuaca ekstrem — semua dirancang minimalis agar mudah dipadukan di mana pun kamu berada.
+                </p>
+                <div data-reveal style="--reveal-delay: 180ms">
+                    <button type="button" data-toast="Menampilkan seluruh koleksi SAFIR (preview)"
+                            class="group mt-7 inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]">
+                        Lihat Koleksi
+                        <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:rotate-45">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            {{-- Below lg: horizontal snap scroller. lg+: 5-column grid. --}}
+            <ul data-category-track
+                class="no-scrollbar -mx-5 mt-12 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-1 md:-mx-10 md:mt-14 md:scroll-px-10 md:gap-5 md:px-10 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0 lg:pb-0">
+                @foreach ($categories as $i => $category)
+                    <li data-reveal style="--reveal-delay: {{ 220 + $i * 90 }}ms" class="w-[68%] shrink-0 snap-start sm:w-[42%] md:w-[30%] lg:w-auto">
+                        <button type="button"
+                                data-toast="Kategori {{ $category['name'] }} ({{ $category['count'] }} Produk) segera hadir"
+                                aria-label="{{ $category['name'] }}, {{ $category['count'] }} produk"
+                                class="group relative block aspect-[3/4] w-full cursor-pointer overflow-hidden rounded-2xl bg-[#dcd8cf] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
+                            <img src="{{ asset('images/'.$category['image']) }}" alt="" loading="lazy"
+                                 class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105">
+                            <span class="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" aria-hidden="true"></span>
+                            <span class="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3">
+                                <span>
+                                    <span class="block text-lg leading-tight font-medium text-white">{{ $category['name'] }}</span>
+                                    <span class="mt-0.5 block text-xs text-white/80">{{ $category['count'] }} Produk</span>
+                                </span>
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:scale-110" aria-hidden="true">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                                </span>
+                            </span>
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+
+            <div data-category-dots class="mt-8 flex items-center justify-center gap-2" role="tablist" aria-label="Navigasi kategori">
+                @foreach (range(0, 3) as $d)
+                    <button type="button" data-dot="{{ $d }}" role="tab" aria-label="Halaman {{ $d + 1 }}"
+                            aria-selected="{{ $d === 1 ? 'true' : 'false' }}"
+                            class="relative h-1.5 rounded-full transition-all duration-300 ease-out before:absolute before:-inset-2 before:content-[''] {{ $d === 1 ? 'w-6 bg-neutral-900' : 'w-1.5 bg-neutral-300 hover:bg-neutral-400' }}"></button>
+                @endforeach
+            </div>
+        </div>
+    </section>
+
     <x-product-quick-view />
 
     {{-- Toast stack --}}

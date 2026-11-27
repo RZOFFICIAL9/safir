@@ -259,6 +259,55 @@ function initQuickView(overlays) {
     });
 }
 
+/* ---------------- Category carousel dots ---------------- */
+function initCategoryDots() {
+    const track = $('[data-category-track]');
+    const dots = $$('[data-category-dots] [data-dot]');
+    if (!track || !dots.length) return;
+
+    const on = ['w-6', 'bg-neutral-900'];
+    const off = ['w-1.5', 'bg-neutral-300', 'hover:bg-neutral-400'];
+
+    const setActive = (index) => {
+        dots.forEach((dot, i) => {
+            const active = i === index;
+            dot.classList.remove(...(active ? off : on));
+            dot.classList.add(...(active ? on : off));
+            dot.setAttribute('aria-selected', String(active));
+        });
+    };
+
+    const maxScroll = () => track.scrollWidth - track.clientWidth;
+    let programmatic = false;
+    let settleTimer;
+
+    dots.forEach((dot, i) =>
+        dot.addEventListener('click', () => {
+            setActive(i);
+            // Only the mobile/tablet scroller actually moves; on desktop the grid is static.
+            if (maxScroll() > 4) {
+                programmatic = true;
+                track.scrollTo({
+                    left: (maxScroll() * i) / (dots.length - 1),
+                    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                });
+            }
+        }),
+    );
+
+    // Keep the dots in sync when the user swipes the scroller.
+    track.addEventListener(
+        'scroll',
+        () => {
+            clearTimeout(settleTimer);
+            settleTimer = setTimeout(() => (programmatic = false), 150);
+            if (programmatic || maxScroll() <= 4) return;
+            setActive(Math.round((track.scrollLeft / maxScroll()) * (dots.length - 1)));
+        },
+        { passive: true },
+    );
+}
+
 /* ---------------- Scroll reveal ---------------- */
 function initReveal() {
     const items = $$('[data-reveal]');
@@ -274,8 +323,14 @@ function initReveal() {
         (entries) =>
             entries.forEach((entry) => {
                 if (!entry.isIntersecting) return;
-                entry.target.classList.add('is-revealed');
-                io.unobserve(entry.target);
+                // Items inside a horizontal scroller reveal together (staggered by their own delay),
+                // so cards that start off-screen sideways aren't still fading in while swiping.
+                const group = entry.target.closest('[data-category-track]');
+                const targets = group ? $$('[data-reveal]', group) : [entry.target];
+                targets.forEach((el) => {
+                    el.classList.add('is-revealed');
+                    io.unobserve(el);
+                });
             }),
         { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
     );
@@ -295,5 +350,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initScrollLinks();
     initWishlist();
     initQuickView(overlays);
+    initCategoryDots();
     initReveal();
 });
