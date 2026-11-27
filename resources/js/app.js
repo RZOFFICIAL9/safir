@@ -378,6 +378,7 @@ const wishlist = {
         if (on) list.add(name);
         else list.delete(name);
         store.set(WISHLIST_KEY, [...list]);
+        document.dispatchEvent(new CustomEvent('wishlist:change', { detail: { name, on } }));
     },
 };
 
@@ -415,8 +416,13 @@ const cart = {
     add({ name, size, color = defaultColor(name), price, compare = price, category = '', image, stock }) {
         const id = this.makeId(name, color, size);
         const existing = this.items.find((i) => i.id === id);
-        if (existing) existing.qty += 1;
-        else this.items.push({ id, name, size, color, price, compare, category, image, qty: 1, selected: true, stock });
+        if (existing) {
+            existing.qty += 1;
+            existing.selected = true;
+        } else {
+            this.items.push({ id, name, size, color, price, compare, category, image, qty: 1, selected: true, stock });
+        }
+        this.lastAddedId = id; // lets the /keranjang list highlight the row it just rendered
         this.save();
     },
     update(id, patch) {
@@ -552,6 +558,11 @@ function initWishlist() {
     const saved = wishlist.all();
     buttons.forEach((btn) => saved.has(nameOf(btn)) && paint(btn, true));
 
+    // Changes made elsewhere on the page (e.g. "Pindah ke Wishlist" on /keranjang) repaint matching hearts.
+    document.addEventListener('wishlist:change', ({ detail }) =>
+        buttons.filter((b) => nameOf(b) === detail.name).forEach((b) => paint(b, detail.on)),
+    );
+
     buttons.forEach((btn) =>
         btn.addEventListener('click', (e) => {
             e.stopPropagation(); // don't open the quick view
@@ -647,7 +658,15 @@ function initQuickView(overlays) {
             image: d.image,
         });
         overlays.close();
-        toast('Ditambahkan ke keranjang', { label: 'Lihat', onClick: () => overlays.open('cart', $('[data-cart-button]')) });
+        // On /keranjang the list itself is the cart: "Lihat" scrolls to it instead of opening the drawer.
+        const cartPage = $('[data-cart-page]');
+        toast('Ditambahkan ke keranjang', {
+            label: 'Lihat',
+            onClick: () =>
+                cartPage
+                    ? $('[data-cp-items]', cartPage)?.closest('section')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+                    : overlays.open('cart', $('[data-cart-button]')),
+        });
     });
 
     return openQuickView;
@@ -714,16 +733,18 @@ function initSearch(overlays, openQuickView) {
         );
     };
 
-    // Pages without product cards (e.g. /keranjang) hand the query over to the homepage search.
+    // The full catalog lives on the homepage; other pages (e.g. /keranjang, which only shows a few
+    // recommendations) hand the query over to the homepage search.
+    const searchable = Boolean($('[data-spy="beranda"]')) && index.length > 0;
     const searchOnHome = (q) => {
         window.location.href = `${$('[data-header] a[data-nav="beranda"]')?.href ?? '/'}?cari=${encodeURIComponent(q)}`;
     };
 
-    input.addEventListener('input', () => index.length && render());
+    input.addEventListener('input', () => searchable && render());
     form.addEventListener('submit', (e) => {
         e.preventDefault();
         const q = input.value.trim();
-        if (!index.length) return q ? searchOnHome(q) : undefined;
+        if (!searchable) return q ? searchOnHome(q) : undefined;
         render();
         if (matches[0]) choose(matches[0]);
         else if (q) toast('Produk tidak ditemukan');
@@ -731,7 +752,7 @@ function initSearch(overlays, openQuickView) {
 
     $$('[data-search-term]', modal).forEach((btn) =>
         btn.addEventListener('click', () => {
-            if (!index.length) return searchOnHome(btn.dataset.searchTerm);
+            if (!searchable) return searchOnHome(btn.dataset.searchTerm);
             input.value = btn.dataset.searchTerm;
             render();
             input.focus();
@@ -746,7 +767,7 @@ function initSearch(overlays, openQuickView) {
 
     // Arriving from another page with ?cari=… → open the search with that query.
     const incoming = new URLSearchParams(window.location.search).get('cari');
-    if (incoming && index.length) {
+    if (incoming && searchable) {
         overlays.open('search');
         input.value = incoming;
         render();
@@ -926,6 +947,18 @@ function initCartPage() {
         if (activeRow && activeAttr) {
             const again = $$('[data-cp-item]', list).find((li) => li.dataset.id === activeRow);
             $(`[${activeAttr}]`, again ?? document.createElement('div'))?.focus({ preventScroll: true });
+        }
+
+        // Briefly highlight a row that was just added (e.g. from "Mungkin Kamu Suka").
+        if (cart.lastAddedId) {
+            const added = $$('[data-cp-item]', list).find((li) => li.dataset.id === cart.lastAddedId);
+            cart.lastAddedId = null;
+            if (added && !prefersReducedMotion()) {
+                added.animate([{ backgroundColor: '#e4ecf4' }, { backgroundColor: 'rgba(228, 236, 244, 0)' }], {
+                    duration: 1600,
+                    easing: 'ease-out',
+                });
+            }
         }
 
         el('lines').textContent = items.length;
