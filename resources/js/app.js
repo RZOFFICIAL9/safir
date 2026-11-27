@@ -78,6 +78,11 @@ function initScrollLinks() {
 }
 
 /* ---------------- Nav active state ---------------- */
+const NAV_SCROLL_TARGETS = {
+    koleksi: '#produk-terbaru',
+    'tentang-kami': '#tentang-kami',
+};
+
 function initNav(closeMenu) {
     const links = $$('[data-nav]');
 
@@ -101,8 +106,8 @@ function initNav(closeMenu) {
             closeMenu();
             if (key === 'beranda') {
                 window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-            } else if (key === 'koleksi' && scrollToTarget('#produk-terbaru')) {
-                // Koleksi jumps to the product section.
+            } else if (NAV_SCROLL_TARGETS[key] && scrollToTarget(NAV_SCROLL_TARGETS[key])) {
+                // Menu items with a section on the page scroll to it.
             } else {
                 toast(`Section ${link.dataset.navLabel} segera hadir`);
             }
