@@ -67,6 +67,15 @@
     }
 }
 
+/* Horizontal scrollers without a visible scrollbar (still swipe/trackpad scrollable). */
+.no-scrollbar {
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
 /*
  * Scroll reveal — enabled by JS via .reveal-ready, so content stays visible without JS.
  */
