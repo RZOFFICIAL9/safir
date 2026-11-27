@@ -22,6 +22,22 @@
 
         @stack('overlays')
 
+        {{-- Shared catalog for the header's Live Search / Quick View on every page (config/safir.php) --}}
+        @php
+            $catalogJson = collect(config('safir.products'))->map(fn ($p) => [
+                'name' => $p['name'],
+                'category' => $p['category'],
+                'description' => $p['description'],
+                'price' => $p['price'],
+                'compare' => $p['compare'],
+                'image' => asset('images/'.$p['image']),
+                'badge' => $p['badge'],
+                'badgeClass' => config('safir.badge_classes')[$p['badge']] ?? 'bg-white text-neutral-900',
+                'sizes' => implode(',', $p['sizes']),
+            ])->values();
+        @endphp
+        <script type="application/json" data-catalog>@json($catalogJson)</script>
+
         {{-- Toast stack (shared by every page) --}}
         <div data-toast-region aria-live="polite" class="pointer-events-none fixed inset-x-0 top-24 z-[60] flex flex-col items-center gap-2 px-4 md:top-28"></div>
     </body>

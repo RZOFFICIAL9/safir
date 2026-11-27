@@ -13,6 +13,15 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/* ---------------- Micro-animation helper (transform only) ---------------- */
+function pop(el, scales = [1.05, 1], duration = 200) {
+    if (!el || prefersReducedMotion() || !el.animate) return;
+    el.animate(
+        scales.map((s) => ({ transform: `scale(${s})` })),
+        { duration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+}
+
 /* ---------------- Money helpers ---------------- */
 const parseRupiah = (text) => Number(String(text).replace(/[^\d]/g, '')) || 0;
 const formatRupiah = (n) => `Rp ${Math.round(n).toLocaleString('id-ID')}`;
@@ -484,11 +493,9 @@ function initCart(overlays) {
         if (badge) {
             badge.hidden = count === 0;
             badge.textContent = count > 99 ? '99+' : String(count);
-            if (lastCount !== null && count > lastCount && !prefersReducedMotion()) {
-                badge.animate([{ transform: 'scale(0.6)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], {
-                    duration: 420,
-                    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-                });
+            // Pop whenever the number changes (bigger bounce when it goes up).
+            if (lastCount !== null && count !== lastCount && count > 0) {
+                pop(badge, count > lastCount ? [0.6, 1.25, 1] : [1.2, 1], count > lastCount ? 420 : 200);
             }
         }
         bagButton?.setAttribute('aria-label', count ? `Keranjang belanja, ${count} item` : 'Keranjang belanja');
@@ -562,6 +569,11 @@ function initWishlist() {
     document.addEventListener('wishlist:change', ({ detail }) =>
         buttons.filter((b) => nameOf(b) === detail.name).forEach((b) => paint(b, detail.on)),
     );
+    // Changes made in another tab → repaint everything from storage.
+    document.addEventListener('wishlist:sync', () => {
+        const now = wishlist.all();
+        buttons.forEach((b) => paint(b, now.has(nameOf(b))));
+    });
 
     buttons.forEach((btn) =>
         btn.addEventListener('click', (e) => {
@@ -689,12 +701,15 @@ function initSearch(overlays, openQuickView) {
     // Index every product card once (Produk Terbaru + Koleksi Pilihan), de-duplicated by name.
     const index = [];
     const seen = new Set();
-    $$('[data-product]').forEach((el) => {
+    const add = (el) => {
         const d = el.dataset;
         if (!d.name || seen.has(d.name)) return;
         seen.add(d.name);
         index.push({ el, name: d.name, category: d.category, price: d.price, image: d.image, haystack: `${d.name} ${d.category}`.toLowerCase() });
-    });
+    };
+    // 1) product cards on this page, 2) the shared catalog (layout JSON) so every page can search everything.
+    $$('[data-product]').forEach(add);
+    catalogProducts().forEach(add);
 
     let matches = [];
 
@@ -733,9 +748,8 @@ function initSearch(overlays, openQuickView) {
         );
     };
 
-    // The full catalog lives on the homepage; other pages (e.g. /keranjang, which only shows a few
-    // recommendations) hand the query over to the homepage search.
-    const searchable = Boolean($('[data-spy="beranda"]')) && index.length > 0;
+    // Without a catalog on the page (the layout always prints one), hand the query over to the homepage.
+    const searchable = index.length > 0;
     const searchOnHome = (q) => {
         window.location.href = `${$('[data-header] a[data-nav="beranda"]')?.href ?? '/'}?cari=${encodeURIComponent(q)}`;
     };
@@ -774,10 +788,40 @@ function initSearch(overlays, openQuickView) {
     }
 }
 
-/** Arriving with ?kategori=… (navbar/footer links from other pages) pre-selects the filter tab. */
+/**
+ * Cross-page routing: links from other pages land on `/?filter=baju` (also accepts `?kategori=` and labels
+ * like `Jaket Travel`). On load we activate that tab, highlight the matching navbar item and smooth-scroll.
+ */
+const FILTER_NAV = { baju: 'pria', outer: 'wanita', 'jaket-travel': 'travel-gear' };
+
 function initUrlFilter() {
-    const key = new URLSearchParams(window.location.search).get('kategori');
-    if (key && $('#koleksi-pilihan')) applyCollectionFilter(normalizeFilter(key));
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('filter') ?? params.get('kategori');
+    if (!raw || !$('#koleksi-pilihan')) return;
+    const key = normalizeFilter(raw);
+    applyCollectionFilter(key);
+    nav.lockSpy(); // the spy's first callback (hero in view) must not override the routed menu item
+    nav.setActive(FILTER_NAV[key] ?? 'koleksi');
+    // Let layout and fonts settle, then glide down from the top.
+    setTimeout(() => scrollToCollectionAndFilter(key), 350);
+}
+
+/** Shared catalog (printed by the layout) as detached [data-product]-like elements for search + quick view. */
+let catalogCache = null;
+function catalogProducts() {
+    if (catalogCache) return catalogCache;
+    let data = [];
+    try {
+        data = JSON.parse($('[data-catalog]')?.textContent ?? '[]');
+    } catch {
+        data = [];
+    }
+    catalogCache = data.map((p) => {
+        const el = document.createElement('article');
+        Object.assign(el.dataset, p); // name, category, description, price, compare, image, badge, badgeClass, sizes
+        return el;
+    });
+    return catalogCache;
 }
 
 /* ---------------- /keranjang page ---------------- */
@@ -790,7 +834,9 @@ const VOUCHERS = {
     TRAVEL20: { pct: 0.2, desc: 'Diskon 20% koleksi travel' },
 };
 
-function initCartPage() {
+const PAYMENT_KEY = 'safir:payment';
+
+function initCartPage(overlays) {
     const page = $('[data-cart-page]');
     if (!page) return;
 
@@ -816,6 +862,8 @@ function initCartPage() {
     let voucher = store.get(VOUCHER_KEY, 'SAFIR10');
     if (voucher && !VOUCHERS[voucher]) voucher = '';
     let giftWrap = false;
+    // Latest computed totals — shared by the summary and the Checkout Preview Modal.
+    let lastTotal = { total: 0, count: 0, chosen: [] };
 
     const isSelected = (i) => i.selected !== false;
 
@@ -833,15 +881,32 @@ function initCartPage() {
         );
     };
 
+    /**
+     * Smooth removal using only transform/opacity: the row fades + shrinks slightly (~200ms), then the rows
+     * below glide up into place (FLIP) instead of jumping when the list re-renders.
+     */
     const animateOut = (li, done) => {
         if (prefersReducedMotion()) return done();
+        li.style.pointerEvents = 'none';
         li.animate(
             [
-                { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-                { opacity: 0, transform: 'translate3d(-16px, 0, 0)' },
+                { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+                { opacity: 0, transform: 'translate3d(-12px, 0, 0) scale(0.98)' },
             ],
-            { duration: 220, easing: 'ease-in', fill: 'forwards' },
-        ).finished.then(done);
+            { duration: 200, easing: 'ease-in', fill: 'forwards' },
+        ).finished.then(() => {
+            const before = new Map($$('[data-cp-item]', list).map((row) => [row.dataset.id, row.getBoundingClientRect().top]));
+            done(); // state change → list re-renders synchronously
+            $$('[data-cp-item]', list).forEach((row) => {
+                const old = before.get(row.dataset.id);
+                const delta = old === undefined ? 0 : old - row.getBoundingClientRect().top;
+                if (!delta) return;
+                row.animate([{ transform: `translate3d(0, ${delta}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }], {
+                    duration: 260,
+                    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                });
+            });
+        });
     };
 
     const renderRow = (item) => {
@@ -937,7 +1002,10 @@ function initCartPage() {
         const chosen = items.filter(isSelected);
         const count = chosen.reduce((n, i) => n + i.qty, 0);
         el('count').textContent = `${count} item`;
-        if (empty) return;
+        if (empty) {
+            lastTotal = { total: 0, count: 0, chosen: [] };
+            return;
+        }
 
         // Rows (restore keyboard focus to the same control after re-rendering).
         const active = document.activeElement;
@@ -977,7 +1045,9 @@ function initCartPage() {
         // Free-shipping banner
         const progress = Math.min(1, subtotal / FREE_SHIPPING_MIN);
         setShipText(freeShipping, FREE_SHIPPING_MIN - subtotal);
-        el('ship-bar').style.width = `${progress * 100}%`;
+        const bar = el('ship-bar');
+        bar.style.transform = `scaleX(${progress})`; // GPU-friendly; transitions via duration-500 ease-out
+        bar.classList.toggle('is-free', freeShipping && count > 0); // shimmer sweep while free shipping is on
         el('ship-progress').setAttribute('aria-valuenow', String(Math.round(progress * 100)));
 
         // Summary
@@ -995,7 +1065,15 @@ function initCartPage() {
         shipValue.classList.toggle('text-[#1e3454]', freeShipping && count > 0);
         shipValue.classList.toggle('text-neutral-900', !(freeShipping && count > 0));
 
-        el('total').textContent = formatRupiah(total);
+        const totalEl = el('total');
+        const totalText = formatRupiah(total);
+        if (totalEl.textContent !== totalText) {
+            const changed = totalEl.dataset.ready === '1';
+            totalEl.textContent = totalText;
+            totalEl.dataset.ready = '1';
+            if (changed) pop(totalEl); // scale 1.05 → 1 in 200ms
+        }
+        lastTotal = { total, count, chosen };
 
         // Voucher banner
         el('voucher-active').hidden = !voucher;
@@ -1035,9 +1113,64 @@ function initCartPage() {
         toast(`Voucher ${old} dilepas`);
     });
 
+    // ----- Payment method (selectable pills, remembered) -----
+    const paymentWrap = el('payments');
+    const paymentOn = ['border-neutral-900', 'bg-neutral-900', 'text-white'];
+    const paymentOff = ['border-neutral-200/80', 'bg-white', 'text-neutral-700', 'hover:border-neutral-400'];
+    let payment = store.get(PAYMENT_KEY, 'Virtual Account');
+    const paintPayment = () =>
+        $$('[data-payment]', paymentWrap).forEach((btn) => {
+            const on = btn.dataset.payment === payment;
+            btn.classList.remove(...(on ? paymentOff : paymentOn));
+            btn.classList.add(...(on ? paymentOn : paymentOff));
+            btn.setAttribute('aria-checked', String(on));
+        });
+    if (!$(`[data-payment="${payment}"]`, paymentWrap)) payment = 'Virtual Account';
+    paintPayment();
+    $$('[data-payment]', paymentWrap).forEach((btn) =>
+        btn.addEventListener('click', () => {
+            if (payment === btn.dataset.payment) return;
+            payment = btn.dataset.payment;
+            store.set(PAYMENT_KEY, payment);
+            paintPayment();
+            pop(btn, [0.94, 1], 200);
+        }),
+    );
+
+    // ----- Checkout Preview Modal -----
+    const modal = $('[data-overlay="checkout"]');
+    const coTemplate = $('[data-co-item-template]');
+
     el('checkout').addEventListener('click', () => {
-        const any = cart.items.some((i) => isSelected(i) && i.qty > 0);
-        toast(any ? 'Menuju halaman Checkout (preview)' : 'Pilih minimal 1 produk untuk checkout');
+        const { total, count, chosen } = lastTotal;
+        if (!count) return toast('Pilih minimal 1 produk untuk checkout');
+        if (!modal || !coTemplate) return toast('Menuju halaman Checkout (preview)');
+
+        $('[data-co-count]', modal).textContent = count;
+        $('[data-co-items]', modal).replaceChildren(
+            ...chosen.map((item) => {
+                const li = coTemplate.content.firstElementChild.cloneNode(true);
+                const img = $('[data-co-image]', li);
+                img.src = item.image;
+                img.alt = item.name;
+                $('[data-co-name]', li).textContent = item.name;
+                $('[data-co-meta]', li).textContent = `${item.color ?? defaultColor(item.name)} · ${item.size} · ${item.qty}×`;
+                $('[data-co-line]', li).textContent = formatRupiah(item.price * item.qty);
+                return li;
+            }),
+        );
+        $('[data-co-payment]', modal).textContent = payment;
+        $('[data-co-total]', modal).textContent = formatRupiah(total);
+        overlays.open('checkout', el('checkout'));
+    });
+
+    $('[data-co-confirm]', modal ?? document)?.addEventListener('click', () => {
+        // Only the checked-out (selected) items leave the cart.
+        cart.items = cart.items.filter((i) => !isSelected(i));
+        cart.save();
+        overlays.close();
+        toast('Pesanan berhasil dibuat! Terima kasih telah berbelanja di SAFIR.');
+        scrollToTop();
     });
 
     cart.onChange(render);
@@ -1091,6 +1224,96 @@ function initCategoryDots() {
         },
         { passive: true },
     );
+}
+
+/* ---------------- "Mungkin Kamu Suka" auto-slider (/keranjang) ---------------- */
+const REC_INTERVAL = 4500;
+
+function initRecSlider() {
+    const track = $('[data-rec-track]');
+    if (!track) return;
+    const slides = $$('[data-rec-slide]', track);
+    const behavior = () => (prefersReducedMotion() ? 'auto' : 'smooth');
+
+    // One step = card width + gap (works for 1 / 2 / 4 visible cards).
+    const step = () => (slides[1] ? slides[1].offsetLeft - slides[0].offsetLeft : track.clientWidth);
+    const maxScroll = () => track.scrollWidth - track.clientWidth;
+
+    const go = (dir) => {
+        const max = maxScroll();
+        if (max <= 2) return; // everything already visible
+        let left = track.scrollLeft + dir * step();
+        if (dir > 0 && track.scrollLeft >= max - 4) left = 0; // loop back to the start
+        else if (dir < 0 && track.scrollLeft <= 4) left = max; // …or wrap to the end
+        track.scrollTo({ left, behavior: behavior() });
+    };
+
+    const autoplayAllowed = !prefersReducedMotion();
+    let timer = null;
+    let paused = false;
+    let inView = false;
+
+    const stop = () => {
+        clearInterval(timer);
+        timer = null;
+    };
+    const start = () => {
+        stop();
+        if (!autoplayAllowed || paused || !inView || document.hidden) return;
+        timer = setInterval(() => go(1), REC_INTERVAL);
+    };
+
+    $('[data-rec-prev]')?.addEventListener('click', () => {
+        go(-1);
+        start(); // reset the timer after manual navigation
+    });
+    $('[data-rec-next]')?.addEventListener('click', () => {
+        go(1);
+        start();
+    });
+
+    if (!autoplayAllowed) return;
+
+    const pauseOn = () => {
+        paused = true;
+        stop();
+    };
+    const resume = () => {
+        paused = false;
+        start();
+    };
+    track.addEventListener('mouseenter', pauseOn);
+    track.addEventListener('mouseleave', resume);
+    track.addEventListener('focusin', pauseOn);
+    track.addEventListener('focusout', (e) => !track.contains(e.relatedTarget) && resume());
+    track.addEventListener('touchstart', pauseOn, { passive: true });
+    track.addEventListener('touchend', () => setTimeout(resume, 1500), { passive: true });
+    document.addEventListener('visibilitychange', start);
+
+    if ('IntersectionObserver' in window) {
+        new IntersectionObserver(
+            ([entry]) => {
+                inView = entry.isIntersecting;
+                start();
+            },
+            { threshold: 0.25 },
+        ).observe(track);
+    } else {
+        inView = true;
+        start();
+    }
+}
+
+/* ---------------- Keep tabs in sync (cart + wishlist live in localStorage) ---------------- */
+function initStorageSync() {
+    window.addEventListener('storage', (e) => {
+        if (e.key === CART_KEY) {
+            const raw = store.get(CART_KEY, []);
+            cart.items = Array.isArray(raw) ? raw.filter((i) => i && i.id && i.qty > 0) : [];
+            cart.listeners.forEach((fn) => fn(cart)); // re-render without writing back
+        }
+        if (e.key === WISHLIST_KEY) document.dispatchEvent(new CustomEvent('wishlist:sync'));
+    });
 }
 
 /* ---------------- Testimonial slider (+ auto-play) ---------------- */
@@ -1302,7 +1525,7 @@ function initReveal() {
                 if (!entry.isIntersecting) return;
                 // Items inside a horizontal scroller reveal together (staggered by their own delay),
                 // so cards that start off-screen sideways aren't still fading in while swiping.
-                const group = entry.target.closest('[data-category-track]');
+                const group = entry.target.closest('[data-category-track], [data-reveal-group]');
                 const targets = group ? $$('[data-reveal]', group) : [entry.target];
                 targets.forEach((el) => {
                     el.classList.add('is-revealed');
@@ -1330,7 +1553,9 @@ document.addEventListener('DOMContentLoaded', () => {
     initWishlist();
     cart.load();
     initCart(overlays);
-    initCartPage();
+    initCartPage(overlays);
+    initRecSlider();
+    initStorageSync();
     const openQuickView = initQuickView(overlays);
     initSearch(overlays, openQuickView);
     initUrlFilter();
