@@ -366,6 +366,69 @@ function initCategoryFilter() {
     );
 }
 
+/* ---------------- Testimonial slider ---------------- */
+function initTestimonials() {
+    const root = $('[data-testimonials]');
+    const dataEl = $('[data-testimonial-data]', root ?? document);
+    if (!root || !dataEl) return;
+
+    const slides = JSON.parse(dataEl.textContent);
+    const img = $('[data-testimonial-image]', root);
+    const quote = $('[data-testimonial-quote]', root);
+    const name = $('[data-testimonial-name]', root);
+    const role = $('[data-testimonial-role]', root);
+    const fades = $$('[data-testimonial-fade]', root);
+    let index = 0;
+    let busy = false;
+
+    // Warm the cache so the swap doesn't flash an empty frame.
+    slides.forEach((s) => (new Image().src = s.image));
+
+    const render = (s) => {
+        img.src = s.image;
+        img.alt = `Foto ${s.name}`;
+        quote.textContent = s.quote;
+        name.textContent = s.name;
+        role.textContent = s.role;
+    };
+
+    const go = (step) => {
+        if (busy) return;
+        index = (index + step + slides.length) % slides.length; // loops both ways
+        if (prefersReducedMotion()) return render(slides[index]);
+
+        busy = true;
+        fades.forEach((el) => el.classList.add('opacity-0'));
+        setTimeout(() => {
+            render(slides[index]);
+            requestAnimationFrame(() => fades.forEach((el) => el.classList.remove('opacity-0')));
+            busy = false;
+        }, 300);
+    };
+
+    $('[data-testimonial-prev]', root)?.addEventListener('click', () => go(-1));
+    $('[data-testimonial-next]', root)?.addEventListener('click', () => go(1));
+}
+
+/* ---------------- Newsletter (dummy) ---------------- */
+function initNewsletter() {
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    $$('[data-newsletter]').forEach((form) =>
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = form.elements.email;
+            const email = input.value.trim();
+            if (!EMAIL_RE.test(email)) {
+                toast('Masukkan alamat email yang valid');
+                input.focus();
+                return;
+            }
+            input.value = '';
+            toast(`Selamat bergabung! Voucher 10% telah dikirim ke ${email}`);
+        }),
+    );
+}
+
 /* ---------------- Scroll reveal ---------------- */
 function initReveal() {
     const items = $$('[data-reveal]');
@@ -410,5 +473,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initQuickView(overlays);
     initCategoryDots();
     initCategoryFilter();
+    initTestimonials();
+    initNewsletter();
     initReveal();
 });

@@ -546,6 +546,103 @@
         </div>
     </section>
 
+    {{-- ============ Kata Mereka (testimonial slider) ============ --}}
+    @php
+        $testimonials = [
+            [
+                'name' => 'Raka Pratama',
+                'role' => 'Travel Photographer, Bandung',
+                'quote' => '“Jaket Voyager menemani saya tiga minggu keliling Jepang — hujan, angin, sampai salju tipis. Tetap ringan, tetap rapi. Akhirnya ketemu brand lokal yang benar-benar paham kebutuhan traveler.”',
+                'image' => asset('images/testimonials/raka-pratama.jpg'),
+            ],
+            [
+                'name' => 'Nadia Kusuma',
+                'role' => 'Digital Nomad, Jakarta',
+                'quote' => '“Linen Overshirt dan Tapered Chino jadi andalan setiap flight panjang. Tidak gampang kusut walau dilipat di kabin, dan langsung rapi saat keluar bandara.”',
+                'image' => asset('images/products/linen-overshirt-sand.jpg'),
+            ],
+            [
+                'name' => 'Dimas Pratama',
+                'role' => 'Outdoor Enthusiast, Yogyakarta',
+                'quote' => '“Weekender Duffel 40L muat untuk trip 4 hari termasuk sepatu cadangan. Bahan kanvasnya kokoh dan tampilannya tetap elegan untuk perjalanan bisnis.”',
+                'image' => asset('images/features/signature-voyager-jacket.jpg'),
+            ],
+        ];
+        $first = $testimonials[0];
+    @endphp
+
+    <section id="kata-mereka" class="scroll-mt-6 bg-white py-16 md:py-24" aria-labelledby="kata-mereka-title" aria-roledescription="carousel">
+        <div class="mx-auto max-w-[1440px] px-5 md:px-10">
+            <h2 id="kata-mereka-title" data-reveal class="text-4xl font-normal tracking-tight text-neutral-900 md:text-5xl">Kata Mereka</h2>
+
+            <div data-testimonials class="mt-10 grid grid-cols-1 items-stretch gap-8 md:mt-12 lg:grid-cols-12 lg:gap-14">
+                <script type="application/json" data-testimonial-data>@json($testimonials)</script>
+
+                <div data-reveal style="--reveal-delay: 100ms" class="lg:col-span-4">
+                    <div class="aspect-square overflow-hidden rounded-[24px] bg-neutral-200">
+                        <img data-testimonial-image data-testimonial-fade src="{{ $first['image'] }}" alt="Foto {{ $first['name'] }}" loading="lazy"
+                             class="h-full w-full object-cover grayscale transition-opacity duration-300">
+                    </div>
+                </div>
+
+                <div data-reveal style="--reveal-delay: 200ms" class="flex flex-col justify-between lg:col-span-8">
+                    <blockquote data-testimonial-fade aria-live="polite" class="transition-opacity duration-300">
+                        <p data-testimonial-quote class="font-serif text-2xl leading-[1.35] font-normal text-neutral-900 italic md:text-3xl lg:text-[34px]">{{ $first['quote'] }}</p>
+                    </blockquote>
+
+                    <div class="mt-10 flex items-center justify-between gap-4 border-t border-neutral-200 pt-6">
+                        <div data-testimonial-fade class="transition-opacity duration-300">
+                            <p data-testimonial-name class="text-sm font-semibold text-neutral-900 md:text-base">{{ $first['name'] }}</p>
+                            <p data-testimonial-role class="mt-0.5 text-xs text-neutral-500 md:text-sm">{{ $first['role'] }}</p>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-2.5">
+                            <button type="button" data-testimonial-prev aria-label="Testimoni sebelumnya"
+                                    class="flex h-11 w-11 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900 active:scale-95">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                            </button>
+                            <button type="button" data-testimonial-next aria-label="Testimoni berikutnya"
+                                    class="flex h-11 w-11 items-center justify-center rounded-full bg-neutral-900 text-white transition hover:bg-neutral-800 active:scale-95">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- ============ Gabung Komunitas Safir (newsletter) ============ --}}
+    <section id="komunitas-safir" class="scroll-mt-6 bg-white pb-16 md:pb-24" aria-labelledby="komunitas-title">
+        <div class="mx-auto max-w-[1440px] px-5 md:px-10">
+            <div data-reveal class="grid min-h-[360px] grid-cols-1 items-stretch overflow-hidden rounded-[28px] bg-[#f4f3ef] lg:min-h-[420px] lg:grid-cols-12">
+                <div class="flex flex-col justify-center p-8 md:p-12 lg:col-span-6 lg:p-16">
+                    <h2 id="komunitas-title" class="text-3xl leading-tight font-normal tracking-tight text-neutral-900 md:text-4xl lg:text-[42px]">Gabung Komunitas Safir</h2>
+                    <p class="mt-3.5 max-w-md text-sm leading-relaxed text-neutral-500 md:text-base">
+                        Dapatkan info rilisan terbaru, tips packing, dan voucher 10% untuk pembelian pertamamu.
+                    </p>
+                    <form data-newsletter novalidate class="mt-8 w-full max-w-md">
+                        <label for="newsletter-email" class="sr-only">Alamat email</label>
+                        <div class="flex items-center justify-between gap-2 rounded-full border border-neutral-200/70 bg-white p-1.5 pl-6 shadow-sm transition focus-within:border-neutral-400">
+                            <input id="newsletter-email" name="email" type="email" autocomplete="email" placeholder="Alamat email kamu"
+                                   class="w-full min-w-0 bg-transparent text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none">
+                            <button type="submit"
+                                    class="group/cta inline-flex shrink-0 items-center gap-3 rounded-full bg-neutral-900 py-1.5 pr-1.5 pl-5 text-sm font-medium text-white transition-all hover:scale-[1.02] active:scale-[0.98]">
+                                Daftar
+                                <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover/cta:rotate-45">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                                </span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="relative min-h-[260px] overflow-hidden lg:col-span-6 lg:min-h-full">
+                    <img src="{{ asset('images/features/komunitas-airport.jpg') }}" alt="Traveler membawa koper di terminal bandara" loading="lazy"
+                         class="absolute inset-0 h-full w-full object-cover object-center">
+                </div>
+            </div>
+        </div>
+    </section>
+
     <x-product-quick-view />
 
     {{-- Toast stack --}}
