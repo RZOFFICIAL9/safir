@@ -49,7 +49,7 @@
                 <ul class="space-y-3 text-xs text-neutral-400 md:text-sm">
                     @foreach ($shopLinks as $key => $label)
                         <li>
-                            <a href="{{ url('/') }}?kategori={{ $key }}#koleksi-pilihan" data-scroll-to="#koleksi-pilihan" data-activate-filter="{{ $key }}" class="{{ $linkClass }}">{{ $label }}</a>
+                            <a href="{{ url('/') }}/?filter={{ $key }}" data-scroll-to="#koleksi-pilihan" data-activate-filter="{{ $key }}" class="{{ $linkClass }}">{{ $label }}</a>
                         </li>
                     @endforeach
                 </ul>

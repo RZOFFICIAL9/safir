@@ -12,12 +12,12 @@
     // Real URLs so the menu also works from other pages; on the homepage app.js intercepts and smooth-scrolls.
     $home = url('/');
     $hrefs = [
-        'beranda' => $home,
-        'koleksi' => $home.'#produk-terbaru',
-        'pria' => $home.'?kategori=baju#koleksi-pilihan',
-        'wanita' => $home.'?kategori=outer#koleksi-pilihan',
-        'travel-gear' => $home.'?kategori=jaket-travel#koleksi-pilihan',
-        'tentang-kami' => $home.'#tentang-kami',
+        'beranda' => $home.'/',
+        'koleksi' => $home.'/#produk-terbaru',
+        'pria' => $home.'/?filter=baju',
+        'wanita' => $home.'/?filter=outer',
+        'travel-gear' => $home.'/?filter=jaket-travel',
+        'tentang-kami' => $home.'/#tentang-kami',
     ];
 
     // 'dark' = floating over the hero photo (homepage); 'light' = on a white page (e.g. /keranjang).

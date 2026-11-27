@@ -36,7 +36,7 @@
                         <div class="min-w-0 flex-1">
                             <p data-cp-ship-text class="text-sm text-[#1e3454]" aria-live="polite"></p>
                             <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/80" role="progressbar" aria-label="Progres gratis ongkir" aria-valuemin="0" aria-valuemax="100" data-cp-ship-progress>
-                                <div data-cp-ship-bar class="h-full w-0 origin-left rounded-full bg-[#1e3454] transition-all duration-500"></div>
+                                <div data-cp-ship-bar class="safir-ship-bar relative h-full w-full origin-left overflow-hidden rounded-full bg-[#1e3454] transition-transform duration-500 ease-out" style="transform: scaleX(0)"></div>
                             </div>
                         </div>
                     </div>
@@ -128,7 +128,7 @@
                                     <p class="text-base font-medium text-neutral-900">Total</p>
                                     <p class="text-xs text-neutral-500">Termasuk PPN</p>
                                 </div>
-                                <p data-cp-total class="text-2xl font-semibold text-neutral-900" aria-live="polite">Rp 0</p>
+                                <p data-cp-total class="origin-right text-2xl font-semibold text-neutral-900" aria-live="polite">Rp 0</p>
                             </div>
 
                             <button type="button" data-cp-checkout class="mt-6 w-full rounded-full bg-neutral-900 py-3.5 text-sm font-medium text-white transition hover:bg-neutral-800 active:scale-[0.99]">
@@ -142,11 +142,14 @@
 
                             <div class="mt-6 border-t border-neutral-200/80 pt-5">
                                 <p class="text-xs text-neutral-500">Metode pembayaran</p>
-                                <ul class="mt-3 flex flex-wrap gap-2">
+                                <div data-cp-payments class="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Metode pembayaran">
                                     @foreach ($payments as $method)
-                                        <li class="rounded-full border border-neutral-200/80 bg-white px-3 py-1.5 text-[11px] font-medium text-neutral-700">{{ $method }}</li>
+                                        <button type="button" data-payment="{{ $method }}" role="radio" aria-checked="{{ $method === 'Virtual Account' ? 'true' : 'false' }}"
+                                                class="rounded-full border px-3 py-1.5 text-[11px] font-medium transition {{ $method === 'Virtual Account' ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-200/80 bg-white text-neutral-700 hover:border-neutral-400' }}">
+                                            {{ $method }}
+                                        </button>
                                     @endforeach
-                                </ul>
+                                </div>
                             </div>
                         </div>
                     </aside>
@@ -193,33 +196,53 @@
                 @endforeach
             </ul>
 
-            {{-- ===== Mungkin Kamu Suka (cross-sell; wired to Quick View, Wishlist and the cart state) ===== --}}
+            {{-- ===== Mungkin Kamu Suka (auto-slider; wired to Quick View, Wishlist and the cart state) ===== --}}
             @php
                 $apparel = ['S', 'M', 'L', 'XL'];
+                $badgeClasses = config('safir.badge_classes');
                 $recommended = [
-                    ['badge' => 'Terlaris', 'badgeClass' => 'bg-[#1e3454] text-white', 'category' => 'Outer', 'name' => 'Linen Overshirt — Sand',
+                    ['badge' => 'Terlaris', 'category' => 'Outer', 'name' => 'Linen Overshirt — Sand',
                      'description' => 'Overshirt linen breathable untuk cuaca tropis.', 'price' => 'Rp 549.000', 'compare' => 'Rp 649.000',
-                     'image' => 'linen-overshirt-sand.jpg', 'sizes' => $apparel],
-                    ['badge' => 'Baru', 'badgeClass' => 'bg-white text-neutral-900', 'category' => 'Aksesoris', 'name' => 'Bucket Hat — Sand',
+                     'image' => 'products/linen-overshirt-sand.jpg', 'sizes' => $apparel],
+                    ['badge' => 'Baru', 'category' => 'Aksesoris', 'name' => 'Bucket Hat — Sand',
                      'description' => 'Topi bucket dengan perlindungan UV 50+ dan tali dagu.', 'price' => 'Rp 189.000', 'compare' => 'Rp 229.000',
-                     'image' => 'bucket-hat-sand.jpg', 'sizes' => ['One Size']],
-                    ['badge' => 'Diskon 15%', 'badgeClass' => 'bg-neutral-900 text-white', 'category' => 'Aksesoris', 'name' => 'Anti-Theft Sling Bag',
+                     'image' => 'products/bucket-hat-sand.jpg', 'sizes' => ['One Size']],
+                    ['badge' => 'Diskon 15%', 'category' => 'Aksesoris', 'name' => 'Anti-Theft Sling Bag',
                      'description' => 'Tas selempang dengan ritsleting tersembunyi.', 'price' => 'Rp 399.000', 'compare' => 'Rp 479.000',
-                     'image' => 'anti-theft-sling-bag.jpg', 'sizes' => ['One Size']],
-                    ['badge' => 'Baru', 'badgeClass' => 'bg-white text-neutral-900', 'category' => 'Jaket Travel', 'name' => 'Packable Down Jacket',
+                     'image' => 'products/anti-theft-sling-bag.jpg', 'sizes' => ['One Size']],
+                    ['badge' => 'Baru', 'category' => 'Jaket Travel', 'name' => 'Packable Down Jacket',
                      'description' => 'Jaket bulu angsa ringan yang bisa dilipat ke sakunya sendiri.', 'price' => 'Rp 1.490.000', 'compare' => 'Rp 1.790.000',
-                     'image' => 'packable-down-jacket.jpg', 'sizes' => $apparel],
+                     'image' => 'products/packable-down-jacket.jpg', 'sizes' => $apparel],
+                    ['badge' => 'Baru', 'category' => 'Aksesoris', 'name' => 'Weekender Duffel 40L',
+                     'description' => 'Tas kanvas dengan kompartemen sepatu, pas untuk kabin pesawat.', 'price' => 'Rp 729.000', 'compare' => 'Rp 899.000',
+                     'image' => 'products/weekender-duffel-40l.jpg', 'sizes' => ['One Size']],
+                    ['badge' => 'Terlaris', 'category' => 'Celana', 'name' => 'Convertible Hiking Pants',
+                     'description' => 'Celana hiking 2-in-1 yang bisa dilepas menjadi celana pendek.', 'price' => 'Rp 559.000', 'compare' => 'Rp 659.000',
+                     'image' => 'products/convertible-hiking-pants.jpg', 'sizes' => $apparel],
+                    ['badge' => 'Terlaris', 'category' => 'Baju', 'name' => 'Oxford Shirt — White',
+                     'description' => 'Kemeja oxford katun potongan relaxed, rapi untuk meeting maupun city tour.', 'price' => 'Rp 429.000', 'compare' => 'Rp 499.000',
+                     'image' => 'categories/baju.jpg', 'sizes' => $apparel],
+                    ['badge' => 'Diskon 20%', 'category' => 'Outer', 'name' => 'Utility Field Jacket',
+                     'description' => 'Jaket field kanvas dengan 4 saku depan dan kerah berdiri.', 'price' => 'Rp 899.000', 'compare' => 'Rp 1.090.000',
+                     'image' => 'categories/outer.jpg', 'sizes' => $apparel],
                 ];
+                $arrowBtn = 'inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900 active:scale-95';
             @endphp
-            <section class="mt-16 md:mt-20" aria-labelledby="rekomendasi-title">
+            <section class="mt-16 md:mt-20" aria-labelledby="rekomendasi-title" aria-roledescription="carousel">
                 <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
                     <div data-reveal>
                         <h2 id="rekomendasi-title" class="text-3xl font-normal tracking-tight text-neutral-900 md:text-5xl">Mungkin Kamu Suka</h2>
                         <p class="mt-2.5 text-sm text-neutral-500 md:text-base">Pilihan pelengkap untuk isi keranjangmu.</p>
                     </div>
-                    <div data-reveal style="--reveal-delay: 100ms">
-                        <a href="{{ url('/') }}#koleksi-pilihan"
-                           class="group inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]">
+                    <div data-reveal style="--reveal-delay: 100ms" class="flex items-center gap-3">
+                        <button type="button" data-rec-prev class="{{ $arrowBtn }}" aria-label="Rekomendasi sebelumnya" aria-controls="rekomendasi-track">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+                        </button>
+                        <button type="button" data-rec-next class="{{ $arrowBtn }}" aria-label="Rekomendasi berikutnya" aria-controls="rekomendasi-track">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                        </button>
+                        <a href="{{ url('/') }}/#koleksi-pilihan"
+                           class="group ml-1 inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]">
                             Lihat Semua
                             <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:rotate-45">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
@@ -228,11 +251,15 @@
                     </div>
                 </div>
 
-                <ul class="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                {{-- 1 / 2 / 4 cards visible (mobile / sm / lg); auto-advances one card every 4.5s --}}
+                <ul id="rekomendasi-track" data-rec-track data-reveal-group
+                    class="no-scrollbar mt-10 flex snap-x snap-mandatory gap-6 overflow-x-auto scroll-smooth pb-1">
                     @foreach ($recommended as $i => $product)
-                        <li data-reveal style="--reveal-delay: {{ 120 + $i * 100 }}ms">
-                            <x-product-card :badge-class="$product['badgeClass']"
-                                            :product="array_merge($product, ['image' => asset('images/products/'.$product['image'])])" />
+                        <li data-reveal data-rec-slide style="--reveal-delay: {{ 120 + min($i, 3) * 100 }}ms"
+                            class="w-full shrink-0 snap-start sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-4.5rem)/4)]"
+                            aria-roledescription="slide" aria-label="{{ $i + 1 }} dari {{ count($recommended) }}">
+                            <x-product-card :badge-class="$badgeClasses[$product['badge']]"
+                                            :product="array_merge($product, ['image' => asset('images/'.$product['image'])])" />
                         </li>
                     @endforeach
                 </ul>
@@ -301,4 +328,66 @@
     </div>
 
     <x-product-quick-view />
+
+    {{-- Checkout Preview Modal (same visual language as the Quick View) --}}
+    @push('overlays')
+        <div data-overlay="checkout" role="dialog" aria-modal="true" aria-labelledby="checkout-title"
+             class="group/ov pointer-events-none invisible fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6 data-[open=true]:pointer-events-auto data-[open=true]:visible">
+            <div data-overlay-backdrop class="absolute inset-0 bg-neutral-950/55 opacity-0 backdrop-blur-sm transition duration-300 group-data-[open=true]/ov:opacity-100"></div>
+            <div class="relative flex max-h-[92svh] w-full max-w-lg translate-y-6 flex-col overflow-hidden rounded-t-[28px] bg-white opacity-0 shadow-2xl transition duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[open=true]/ov:translate-y-0 group-data-[open=true]/ov:opacity-100 sm:rounded-[28px]">
+                <div class="flex items-start justify-between gap-4 border-b border-neutral-100 px-6 pt-6 pb-5 md:px-8">
+                    <div>
+                        <p class="text-[11px] font-medium tracking-[0.08em] text-neutral-400 uppercase">Checkout preview</p>
+                        <h2 id="checkout-title" class="mt-1 text-2xl font-normal tracking-tight text-neutral-900">Konfirmasi Pesanan</h2>
+                    </div>
+                    <button type="button" data-close-overlay class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition hover:bg-neutral-900 hover:text-white" aria-label="Tutup">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 md:px-8">
+                    <p class="text-xs font-medium tracking-[0.08em] text-neutral-900 uppercase">Produk (<span data-co-count>0</span>)</p>
+                    <ul data-co-items class="mt-3 divide-y divide-neutral-100"></ul>
+
+                    <dl class="mt-5 space-y-4 rounded-2xl bg-[#f4f3ef] p-4 text-sm">
+                        <div class="flex items-start gap-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="mt-0.5 h-4 w-4 shrink-0 text-neutral-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+                            <div>
+                                <dt class="text-xs text-neutral-500">Alamat pengiriman</dt>
+                                <dd class="mt-0.5 text-neutral-900">Jl. Senopati No. 21, Jakarta Selatan</dd>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="mt-0.5 h-4 w-4 shrink-0 text-neutral-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>
+                            <div>
+                                <dt class="text-xs text-neutral-500">Metode pembayaran</dt>
+                                <dd data-co-payment class="mt-0.5 text-neutral-900"></dd>
+                            </div>
+                        </div>
+                    </dl>
+                </div>
+
+                <div class="border-t border-neutral-100 px-6 py-5 md:px-8">
+                    <div class="flex items-baseline justify-between gap-4">
+                        <span class="text-sm text-neutral-500">Total bayar</span>
+                        <span data-co-total class="text-2xl font-semibold text-neutral-900">Rp 0</span>
+                    </div>
+                    <button type="button" data-co-confirm class="mt-4 w-full rounded-full bg-neutral-900 py-3.5 text-sm font-medium text-white transition hover:bg-neutral-800 active:scale-[0.99]">
+                        Konfirmasi Pesanan (Preview)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <template data-co-item-template>
+            <li class="flex items-center gap-3 py-3">
+                <span class="h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-[#dcd8cf]"><img data-co-image src="" alt="" class="h-full w-full object-cover"></span>
+                <div class="min-w-0 flex-1">
+                    <p data-co-name class="truncate text-sm font-medium text-neutral-900"></p>
+                    <p data-co-meta class="mt-0.5 text-xs text-neutral-500"></p>
+                </div>
+                <p data-co-line class="shrink-0 text-sm font-semibold text-neutral-900"></p>
+            </li>
+        </template>
+    @endpush
 @endsection
