@@ -386,6 +386,10 @@ function initTestimonials() {
 
     const render = (s) => {
         img.src = s.image;
+        // Per-slide framing (object-position / zoom) travels with the image.
+        // Keep the mid-crossfade opacity-0 so the existing fade-in timing is unchanged.
+        const fading = img.classList.contains('opacity-0') ? ' opacity-0' : '';
+        img.className = `${img.dataset.baseClass} ${s.imageClass ?? ''}${fading}`.trim();
         img.alt = `Foto ${s.name}`;
         quote.textContent = s.quote;
         name.textContent = s.name;

@@ -554,18 +554,22 @@
                 'role' => 'Travel Photographer, Bandung',
                 'quote' => '“Jaket Voyager menemani saya tiga minggu keliling Jepang — hujan, angin, sampai salju tipis. Tetap ringan, tetap rapi. Akhirnya ketemu brand lokal yang benar-benar paham kebutuhan traveler.”',
                 'image' => asset('images/testimonials/raka-pratama.jpg'),
+                'imageClass' => 'object-center',
             ],
             [
                 'name' => 'Nadia Kusuma',
                 'role' => 'Digital Nomad, Jakarta',
                 'quote' => '“Linen Overshirt dan Tapered Chino jadi andalan setiap flight panjang. Tidak gampang kusut walau dilipat di kabin, dan langsung rapi saat keluar bandara.”',
                 'image' => asset('images/products/linen-overshirt-sand.jpg'),
+                // Portrait crop: keep head + breathing room, zoom into upper body like slide 1.
+                'imageClass' => 'object-[50%_8%] scale-[1.15] origin-top',
             ],
             [
                 'name' => 'Dimas Pratama',
                 'role' => 'Outdoor Enthusiast, Yogyakarta',
                 'quote' => '“Weekender Duffel 40L muat untuk trip 4 hari termasuk sepatu cadangan. Bahan kanvasnya kokoh dan tampilannya tetap elegan untuk perjalanan bisnis.”',
                 'image' => asset('images/features/signature-voyager-jacket.jpg'),
+                'imageClass' => 'object-[50%_35%]',
             ],
         ];
         $first = $testimonials[0];
@@ -581,7 +585,8 @@
                 <div data-reveal style="--reveal-delay: 100ms" class="lg:col-span-4">
                     <div class="aspect-square overflow-hidden rounded-[24px] bg-neutral-200">
                         <img data-testimonial-image data-testimonial-fade src="{{ $first['image'] }}" alt="Foto {{ $first['name'] }}" loading="lazy"
-                             class="h-full w-full object-cover grayscale transition-opacity duration-300">
+                             data-base-class="h-full w-full object-cover grayscale transition-opacity duration-300"
+                             class="h-full w-full object-cover grayscale transition-opacity duration-300 {{ $first['imageClass'] }}">
                     </div>
                 </div>
 
