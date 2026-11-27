@@ -58,6 +58,25 @@ function initMobileMenu() {
     return () => setOpen(false);
 }
 
+/* ---------------- Smooth scroll ---------------- */
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function scrollToTarget(selector) {
+    const target = $(selector);
+    if (!target) return false;
+    target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    return true;
+}
+
+function initScrollLinks() {
+    $$('[data-scroll-to]').forEach((btn) =>
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            scrollToTarget(btn.dataset.scrollTo);
+        }),
+    );
+}
+
 /* ---------------- Nav active state ---------------- */
 function initNav(closeMenu) {
     const links = $$('[data-nav]');
@@ -81,7 +100,9 @@ function initNav(closeMenu) {
             setActive(key);
             closeMenu();
             if (key === 'beranda') {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+            } else if (key === 'koleksi' && scrollToTarget('#produk-terbaru')) {
+                // Koleksi jumps to the product section.
             } else {
                 toast(`Section ${link.dataset.navLabel} segera hadir`);
             }
@@ -149,6 +170,116 @@ function initOverlays(closeMenu) {
             toast(f.dataset.toast);
         }),
     );
+
+    return { open, close };
+}
+
+/* ---------------- Wishlist ---------------- */
+function initWishlist() {
+    $$('[data-wishlist]').forEach((btn) =>
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation(); // don't open the quick view
+            const name = btn.closest('[data-product]')?.dataset.name ?? 'Produk';
+            const active = btn.getAttribute('aria-pressed') !== 'true';
+            btn.setAttribute('aria-pressed', String(active));
+            btn.setAttribute('aria-label', active ? `Hapus ${name} dari wishlist` : `Tambahkan ${name} ke wishlist`);
+            if (!prefersReducedMotion()) {
+                btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], {
+                    duration: 320,
+                    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                });
+            }
+            toast(active ? `${name} ditambahkan ke Wishlist` : `${name} dihapus dari Wishlist`);
+        }),
+    );
+}
+
+/* ---------------- Product quick view ---------------- */
+function initQuickView(overlays) {
+    const modal = $('[data-overlay="quickview"]');
+    if (!modal) return;
+
+    const sizeBase =
+        'min-w-12 rounded-full border px-4 py-2 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900';
+    const sizeIdle = 'border-neutral-200 text-neutral-700 hover:border-neutral-900';
+    const sizeActive = 'border-neutral-900 bg-neutral-900 text-white';
+
+    const selectSize = (btn) => {
+        $$('[data-size]', modal).forEach((b) => {
+            const on = b === btn;
+            b.setAttribute('aria-checked', String(on));
+            b.className = `${sizeBase} ${on ? sizeActive : sizeIdle}`;
+        });
+    };
+
+    const fill = (product) => {
+        const d = product.dataset;
+        const img = $('[data-qv-image]', modal);
+        img.src = d.image;
+        img.alt = d.name;
+        const badge = $('[data-qv-badge]', modal);
+        badge.textContent = d.badge;
+        badge.className = `absolute top-4 left-4 rounded-full px-3 py-1 text-[10px] font-semibold tracking-wider uppercase shadow-sm ${d.badgeClass}`;
+        $('[data-qv-category]', modal).textContent = d.category;
+        $('[data-qv-name]', modal).textContent = d.name;
+        $('[data-qv-price]', modal).textContent = d.price;
+        $('[data-qv-compare]', modal).textContent = d.compare;
+        $('[data-qv-description]', modal).textContent = d.description;
+
+        const sizes = d.sizes.split(',');
+        const wrap = $('[data-qv-sizes]', modal);
+        wrap.replaceChildren(
+            ...sizes.map((size) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.dataset.size = size;
+                b.setAttribute('role', 'radio');
+                b.textContent = size;
+                b.addEventListener('click', () => selectSize(b));
+                return b;
+            }),
+        );
+        // A single size (bags) is pre-selected; otherwise default to M.
+        selectSize($(`[data-size="${sizes.length === 1 ? sizes[0] : 'M'}"]`, wrap) ?? wrap.firstElementChild);
+    };
+
+    $$('[data-product]').forEach((product) =>
+        $$('[data-quickview]', product).forEach((trigger) =>
+            trigger.addEventListener('click', () => {
+                fill(product);
+                // Return focus to the (focusable) title button when the modal closes.
+                overlays.open('quickview', $('h3 button', product));
+            }),
+        ),
+    );
+
+    $('[data-qv-add]', modal)?.addEventListener('click', () => {
+        overlays.close();
+        toast('Produk ditambahkan ke keranjang (preview)');
+    });
+}
+
+/* ---------------- Scroll reveal ---------------- */
+function initReveal() {
+    const items = $$('[data-reveal]');
+    if (!items.length) return;
+
+    if (prefersReducedMotion() || !('IntersectionObserver' in window)) {
+        items.forEach((el) => el.classList.add('is-revealed'));
+        return;
+    }
+
+    document.documentElement.classList.add('reveal-ready');
+    const io = new IntersectionObserver(
+        (entries) =>
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                entry.target.classList.add('is-revealed');
+                io.unobserve(entry.target);
+            }),
+        { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
+    );
+    items.forEach((el) => io.observe(el));
 }
 
 /* ---------------- Generic toast buttons ---------------- */
@@ -159,6 +290,10 @@ function initToastButtons() {
 document.addEventListener('DOMContentLoaded', () => {
     const closeMenu = initMobileMenu();
     initNav(closeMenu);
-    initOverlays(closeMenu);
+    const overlays = initOverlays(closeMenu);
     initToastButtons();
+    initScrollLinks();
+    initWishlist();
+    initQuickView(overlays);
+    initReveal();
 });
