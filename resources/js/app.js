@@ -313,6 +313,54 @@ function initCategoryDots() {
     );
 }
 
+/* ---------------- Koleksi Pilihan category filter ---------------- */
+function initCategoryFilter() {
+    const tabsWrap = $('[data-filter-tabs]');
+    const grid = $('[data-filter-grid]');
+    if (!tabsWrap || !grid) return;
+
+    const tabs = $$('[data-filter]', tabsWrap);
+    const items = $$('[data-filter-item]', grid);
+    const empty = $('[data-filter-empty]');
+    const activeClass = tabsWrap.dataset.activeClass.split(' ');
+    const idleClass = tabsWrap.dataset.idleClass.split(' ');
+    let current = 'semua';
+
+    const apply = (key) => {
+        if (key === current) return;
+        current = key;
+
+        tabs.forEach((tab) => {
+            const on = tab.dataset.filter === key;
+            tab.classList.remove(...(on ? idleClass : activeClass));
+            tab.classList.add(...(on ? activeClass : idleClass));
+            tab.setAttribute('aria-pressed', String(on));
+        });
+
+        let shown = 0;
+        items.forEach((item) => {
+            const match = key === 'semua' || item.dataset.filterItem === key;
+            item.hidden = !match;
+            if (!match) return;
+            // A filtered-in card counts as revealed (it may never have scrolled into view).
+            item.classList.add('is-revealed');
+            if (!prefersReducedMotion()) {
+                item.animate(
+                    [
+                        { opacity: 0, transform: 'translate3d(0, 16px, 0)' },
+                        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+                    ],
+                    { duration: 450, delay: shown * 60, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' },
+                );
+            }
+            shown++;
+        });
+        if (empty) empty.hidden = shown > 0;
+    };
+
+    tabs.forEach((tab) => tab.addEventListener('click', () => apply(tab.dataset.filter)));
+}
+
 /* ---------------- Scroll reveal ---------------- */
 function initReveal() {
     const items = $$('[data-reveal]');
@@ -356,5 +404,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initWishlist();
     initQuickView(overlays);
     initCategoryDots();
+    initCategoryFilter();
     initReveal();
 });

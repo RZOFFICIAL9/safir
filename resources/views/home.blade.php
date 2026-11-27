@@ -352,6 +352,94 @@
         </div>
     </section>
 
+    {{-- ============ Koleksi Pilihan ============ --}}
+    @php
+        $curatedFilters = [
+            'semua' => 'Semua',
+            'baju' => 'Baju',
+            'outer' => 'Outer',
+            'jaket-travel' => 'Jaket Travel',
+            'celana' => 'Celana',
+            'aksesoris' => 'Aksesoris',
+        ];
+        $curatedBadgeClass = [
+            'Baru' => 'bg-white text-neutral-900',
+            'Terlaris' => 'bg-[#1e3454] text-white',
+            'Diskon 20%' => 'bg-neutral-900 text-white',
+            'Diskon 15%' => 'bg-neutral-900 text-white',
+        ];
+        $apparelSizes = ['S', 'M', 'L', 'XL'];
+        $curated = [
+            ['filter' => 'baju', 'badge' => 'Terlaris', 'category' => 'Baju', 'name' => 'Oxford Shirt — White',
+             'description' => 'Kemeja oxford katun potongan relaxed, rapi untuk meeting maupun city tour.',
+             'price' => 'Rp 429.000', 'compare' => 'Rp 499.000', 'image' => 'categories/baju.jpg', 'sizes' => $apparelSizes],
+            ['filter' => 'baju', 'badge' => 'Baru', 'category' => 'Baju', 'name' => 'Merino Travel Tee',
+             'description' => 'Kaos merino anti bau, tetap segar dipakai berhari-hari.',
+             'price' => 'Rp 359.000', 'compare' => 'Rp 429.000', 'image' => 'products/merino-travel-tee.jpg', 'sizes' => $apparelSizes],
+            ['filter' => 'outer', 'badge' => 'Diskon 20%', 'category' => 'Outer', 'name' => 'Utility Field Jacket',
+             'description' => 'Jaket field kanvas dengan 4 saku depan dan kerah berdiri.',
+             'price' => 'Rp 899.000', 'compare' => 'Rp 1.090.000', 'image' => 'categories/outer.jpg', 'sizes' => $apparelSizes],
+            ['filter' => 'jaket-travel', 'badge' => 'Baru', 'category' => 'Jaket Travel', 'name' => 'Packable Down Jacket',
+             'description' => 'Jaket bulu angsa ringan yang bisa dilipat ke dalam sakunya sendiri.',
+             'price' => 'Rp 1.490.000', 'compare' => 'Rp 1.790.000', 'image' => 'products/packable-down-jacket.jpg', 'sizes' => $apparelSizes],
+            ['filter' => 'celana', 'badge' => 'Baru', 'category' => 'Celana', 'name' => 'Tapered Chino — Stone',
+             'description' => 'Chino stretch potongan tapered, nyaman duduk lama di pesawat.',
+             'price' => 'Rp 459.000', 'compare' => 'Rp 529.000', 'image' => 'categories/celana.jpg', 'sizes' => $apparelSizes],
+            ['filter' => 'celana', 'badge' => 'Terlaris', 'category' => 'Celana', 'name' => 'Convertible Hiking Pants',
+             'description' => 'Celana hiking 2-in-1 yang bisa dilepas menjadi celana pendek.',
+             'price' => 'Rp 559.000', 'compare' => 'Rp 659.000', 'image' => 'products/convertible-hiking-pants.jpg', 'sizes' => $apparelSizes],
+            ['filter' => 'aksesoris', 'badge' => 'Baru', 'category' => 'Aksesoris', 'name' => 'Bucket Hat — Sand',
+             'description' => 'Topi bucket dengan perlindungan UV 50+ dan tali dagu.',
+             'price' => 'Rp 189.000', 'compare' => 'Rp 229.000', 'image' => 'products/bucket-hat-sand.jpg', 'sizes' => ['One Size']],
+            ['filter' => 'aksesoris', 'badge' => 'Diskon 15%', 'category' => 'Aksesoris', 'name' => 'Anti-Theft Sling Bag',
+             'description' => 'Tas selempang dengan ritsleting tersembunyi dan bahan anti sobek.',
+             'price' => 'Rp 399.000', 'compare' => 'Rp 479.000', 'image' => 'products/anti-theft-sling-bag.jpg', 'sizes' => ['One Size']],
+        ];
+        $tabActive = 'bg-neutral-900 text-white border-neutral-900';
+        $tabIdle = 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400 hover:text-neutral-900';
+    @endphp
+
+    <section id="koleksi-pilihan" class="scroll-mt-6 bg-white py-16 md:py-24" aria-labelledby="koleksi-pilihan-title">
+        <div class="mx-auto max-w-[1440px] px-5 md:px-10">
+            <div class="text-center">
+                <h2 id="koleksi-pilihan-title" data-reveal class="text-center text-4xl font-normal tracking-tight text-neutral-900 md:text-5xl">Koleksi Pilihan</h2>
+                <p data-reveal style="--reveal-delay: 80ms" class="mx-auto mt-3 max-w-xl text-center text-sm text-neutral-500 md:text-base">
+                    Kurasi item favorit pelanggan — pilih kategori untuk menemukan perlengkapan yang pas.
+                </p>
+                <div data-reveal style="--reveal-delay: 160ms" data-filter-tabs data-active-class="{{ $tabActive }}" data-idle-class="{{ $tabIdle }}"
+                     class="mt-8 flex flex-wrap items-center justify-center gap-2.5" role="group" aria-label="Filter kategori">
+                    @foreach ($curatedFilters as $key => $label)
+                        <button type="button" data-filter="{{ $key }}" aria-pressed="{{ $key === 'semua' ? 'true' : 'false' }}" aria-controls="koleksi-pilihan-grid"
+                                class="{{ $key === 'semua' ? $tabActive : $tabIdle }} rounded-full border px-5 py-2 text-xs font-medium transition md:text-sm">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+
+            <ul id="koleksi-pilihan-grid" data-filter-grid class="mt-12 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4" aria-live="polite">
+                @foreach ($curated as $i => $item)
+                    <li data-reveal data-filter-item="{{ $item['filter'] }}" style="--reveal-delay: {{ 120 + ($i % 4) * 100 }}ms">
+                        <x-product-card :badge-class="$curatedBadgeClass[$item['badge']]"
+                                        :product="array_merge($item, ['image' => asset('images/'.$item['image'])])" />
+                    </li>
+                @endforeach
+            </ul>
+
+            <p data-filter-empty hidden class="mt-12 text-center text-sm text-neutral-500">Belum ada produk di kategori ini.</p>
+
+            <div data-reveal class="mt-12 flex justify-center md:mt-16">
+                <button type="button" data-toast="Halaman katalog lengkap SAFIR segera hadir"
+                        class="group inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]">
+                    Lihat Semua Produk
+                    <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:rotate-45">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </section>
+
     <x-product-quick-view />
 
     {{-- Toast stack --}}
