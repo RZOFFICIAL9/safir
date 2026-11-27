@@ -19,5 +19,7 @@
         @yield('content')
 
         <x-footer />
+
+        @stack('overlays')
     </body>
 </html>

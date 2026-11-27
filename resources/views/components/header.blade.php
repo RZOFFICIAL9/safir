@@ -49,8 +49,10 @@
             <button type="button" data-open-overlay="search" class="{{ $iconBtn }} hidden sm:inline-flex" aria-label="Cari" aria-haspopup="dialog">
                 {!! $svg('search') !!}
             </button>
-            <button type="button" data-open-overlay="cart" class="{{ $iconBtn }} relative inline-flex" aria-label="Keranjang belanja" aria-haspopup="dialog">
+            <button type="button" data-open-overlay="cart" data-cart-button class="{{ $iconBtn }} relative inline-flex" aria-label="Keranjang belanja" aria-haspopup="dialog">
                 {!! $svg('bag') !!}
+                <span data-cart-badge hidden aria-hidden="true"
+                      class="pointer-events-none absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[10px] leading-none font-semibold text-neutral-900 shadow-md ring-1 ring-black/10">0</span>
             </button>
             <button type="button" data-open-overlay="account" class="{{ $iconBtn }} hidden sm:inline-flex" aria-label="Akun saya" aria-haspopup="dialog">
                 {!! $svg('user') !!}
@@ -89,6 +91,11 @@
     </div>
 </header>
 
+{{--
+    Overlays are pushed to the end of <body> (layouts/app: @stack('overlays')) so they are not trapped
+    inside the hero's stacking context (`isolate`) and always sit above every section.
+--}}
+@push('overlays')
 {{-- ============ Overlays (dummy UI) ============ --}}
 
 {{-- Search --}}
@@ -104,9 +111,27 @@
                 {!! $svg('close') !!}
             </button>
         </form>
-        <div class="mt-4 flex flex-wrap items-center gap-2 px-2 text-sm text-white/80">
+        {{-- Live search results (filled by app.js) --}}
+        <div data-search-results hidden class="mt-3 overflow-hidden rounded-3xl border border-white/20 bg-white/95 shadow-2xl shadow-black/30 backdrop-blur-xl">
+            <ul data-search-list class="p-2" aria-label="Hasil pencarian"></ul>
+            <p data-search-empty hidden class="px-6 py-5 text-sm text-neutral-500">Produk tidak ditemukan</p>
+        </div>
+        <template data-search-item-template>
+            <li>
+                <button type="button" data-sr-button class="flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:outline-none">
+                    <span class="h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-[#dcd8cf]"><img data-sr-image src="" alt="" class="h-full w-full object-cover"></span>
+                    <span class="min-w-0 flex-1">
+                        <span data-sr-name class="block truncate text-sm font-medium text-neutral-900"></span>
+                        <span data-sr-category class="mt-0.5 block text-[11px] tracking-[0.08em] text-neutral-400 uppercase"></span>
+                    </span>
+                    <span data-sr-price class="shrink-0 text-sm font-semibold text-neutral-900"></span>
+                </button>
+            </li>
+        </template>
+
+        <div data-search-popular class="mt-4 flex flex-wrap items-center gap-2 px-2 text-sm text-white/80">
             <span class="mr-1">Populer:</span>
-            @foreach (['Windbreaker', 'Ransel 25L', 'Cargo Pants', 'Packable Jacket'] as $term)
+            @foreach (['Parka', 'Cargo Pants', 'Packable Jacket', 'Duffel'] as $term)
                 <button type="button" data-search-term="{{ $term }}" class="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 transition hover:bg-white hover:text-neutral-900">{{ $term }}</button>
             @endforeach
         </div>
@@ -120,18 +145,19 @@
     <div data-overlay-backdrop class="absolute inset-0 bg-neutral-950/45 opacity-0 backdrop-blur-[2px] transition duration-300 group-data-[open=true]/ov:opacity-100"></div>
     <aside class="absolute inset-y-0 right-0 flex w-full max-w-md translate-x-full flex-col bg-white shadow-2xl transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[open=true]/ov:translate-x-0 sm:inset-y-3 sm:right-3 sm:rounded-[24px]">
         <div class="flex items-center justify-between border-b border-neutral-100 px-6 py-5">
-            <h2 id="cart-title" class="text-lg font-medium text-neutral-900">Keranjang <span class="text-neutral-400">(0)</span></h2>
+            <h2 id="cart-title" class="text-lg font-medium text-neutral-900">Keranjang <span data-cart-title-count class="text-neutral-400">(0)</span></h2>
             <button type="button" data-close-overlay class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition hover:bg-neutral-900 hover:text-white" aria-label="Tutup keranjang">
                 {!! $svg('close') !!}
             </button>
         </div>
-        <div class="flex flex-1 flex-col items-center justify-center px-8 text-center">
+        {{-- Empty state --}}
+        <div data-cart-empty class="flex flex-1 flex-col items-center justify-center px-8 text-center">
             <div class="flex h-20 w-20 items-center justify-center rounded-full bg-neutral-100 text-neutral-500">
                 {!! $svg('bag', 'h-8 w-8') !!}
             </div>
             <p class="mt-6 text-lg font-medium text-neutral-900">Keranjangmu masih kosong</p>
             <p class="mt-2 max-w-xs text-sm leading-relaxed text-neutral-500">Temukan jaket, ransel, dan perlengkapan travel yang siap menemani setiap langkahmu.</p>
-            <button type="button" data-close-overlay data-toast="Katalog produk SAFIR segera tersedia"
+            <button type="button" data-close-overlay data-scroll-to="#produk-terbaru"
                     class="group mt-8 inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 font-medium text-white transition hover:scale-[1.02]">
                 Mulai Belanja
                 <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:rotate-45">
@@ -139,9 +165,54 @@
                 </span>
             </button>
         </div>
-        <div class="border-t border-neutral-100 px-6 py-5 text-xs text-neutral-500">
+        <div data-cart-empty class="border-t border-neutral-100 px-6 py-5 text-xs text-neutral-500">
             Gratis ongkir ke seluruh Indonesia untuk belanja min. Rp 300rb.
         </div>
+
+        {{-- Filled state (rendered by app.js) --}}
+        <div data-cart-filled hidden class="flex min-h-0 flex-1 flex-col">
+            <ul data-cart-items class="min-h-0 flex-1 divide-y divide-neutral-100 overflow-y-auto overscroll-contain px-6"></ul>
+            <div class="border-t border-neutral-100 px-6 py-5">
+                <div class="flex items-baseline justify-between gap-4">
+                    <span class="text-sm text-neutral-500">Subtotal</span>
+                    <span data-cart-subtotal class="text-lg font-semibold text-neutral-900">Rp 0</span>
+                </div>
+                <p class="mt-1 text-xs text-neutral-400">Ongkir dihitung saat checkout. Gratis ongkir min. Rp 300rb.</p>
+                <button type="button" data-cart-checkout
+                        class="mt-4 w-full rounded-full bg-neutral-900 py-3.5 text-sm font-medium text-white transition hover:bg-neutral-700 active:scale-[0.99]">
+                    Checkout (Preview)
+                </button>
+            </div>
+        </div>
+
+        <template data-cart-item-template>
+            <li class="flex gap-4 py-4">
+                <div class="h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-[#dcd8cf]"><img data-ci-image src="" alt="" class="h-full w-full object-cover"></div>
+                <div class="flex min-w-0 flex-1 flex-col">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p data-ci-name class="truncate text-sm font-medium text-neutral-900"></p>
+                            <p data-ci-size class="mt-0.5 text-xs text-neutral-500"></p>
+                        </div>
+                        <button type="button" data-ci-remove class="-mt-1 -mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-900">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </div>
+                    <div class="mt-auto flex items-center justify-between gap-3 pt-3">
+                        <div class="inline-flex items-center rounded-full border border-neutral-200">
+                            <button type="button" data-ci-dec class="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+                            </button>
+                            <span data-ci-qty class="w-7 text-center text-sm text-neutral-900 tabular-nums" aria-live="polite"></span>
+                            <button type="button" data-ci-inc class="inline-flex h-8 w-8 items-center justify-center rounded-full text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                            </button>
+                        </div>
+                        <p data-ci-price class="text-sm font-semibold text-neutral-900"></p>
+                    </div>
+                </div>
+            </li>
+        </template>
     </aside>
 </div>
 
@@ -170,3 +241,4 @@
         </p>
     </div>
 </div>
+@endpush

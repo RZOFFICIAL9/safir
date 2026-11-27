@@ -18,7 +18,7 @@
 
     <div class="bg-white p-3 md:p-4">
         <section class="relative isolate hero-backdrop flex min-h-[max(680px,calc(100svh-1.5rem))] flex-col overflow-hidden rounded-[28px] md:h-[calc(100svh-2rem)] md:min-h-[680px] md:max-h-[920px]"
-                 aria-labelledby="hero-title">
+                 aria-labelledby="hero-title" data-spy="beranda">
             {{-- Background --}}
             <img src="{{ asset('images/hero-safir.jpg') }}"
                  alt="Model mengenakan jaket navy, kaos krem, celana cargo, dan ransel SAFIR"
@@ -59,7 +59,7 @@
             <div class="flex flex-col gap-4 px-5 pb-5 md:px-8 md:pb-7 lg:flex-row lg:items-end lg:justify-between lg:px-10 lg:pb-8">
                 <div class="animate-fade-up delay-700">
                     <div class="inline-flex min-w-[270px] items-center gap-5 rounded-2xl border border-white/30 bg-white/15 px-7 py-5 text-white backdrop-blur-md">
-                        <span class="text-4xl font-light tracking-tight lg:text-5xl">50K+</span>
+                        <span data-count-up data-count-to="50" data-count-suffix="K+" class="text-4xl font-light tracking-tight lg:text-5xl">50K+</span>
                         <span class="text-sm leading-snug text-white/85">
                             Pelanggan setia<br>di seluruh Indonesia
                         </span>
@@ -130,7 +130,7 @@
         ];
     @endphp
 
-    <section id="produk-terbaru" class="scroll-mt-6 bg-white py-16 md:py-24" aria-labelledby="produk-terbaru-title">
+    <section id="produk-terbaru" data-spy="koleksi" class="scroll-mt-6 bg-white py-16 md:py-24" aria-labelledby="produk-terbaru-title">
         <div class="mx-auto max-w-[1440px] px-5 md:px-10">
             <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
                 <div data-reveal>
@@ -140,7 +140,7 @@
                     </p>
                 </div>
                 <div data-reveal style="--reveal-delay: 100ms">
-                    <button type="button" data-toast="Halaman seluruh koleksi SAFIR segera hadir"
+                    <button type="button" data-activate-filter="semua"
                             class="group inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]">
                         Lihat Semua
                         <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:rotate-45">
@@ -208,7 +208,7 @@
         $swatches = ['#c7baa8', '#8fa3b5', '#a68c7c', '#58697c'];
     @endphp
 
-    <section id="kategori-koleksi" class="scroll-mt-6 bg-white px-3 pb-12 md:px-5 md:pb-20" aria-labelledby="kategori-koleksi-title">
+    <section id="kategori-koleksi" data-spy="koleksi" class="scroll-mt-6 bg-white px-3 pb-12 md:px-5 md:pb-20" aria-labelledby="kategori-koleksi-title">
         <div class="rounded-[28px] bg-[#f4f3ef] px-5 py-16 md:px-10 md:py-24 lg:px-14">
             <div class="text-center">
                 <div data-reveal class="mb-6 flex items-center justify-center -space-x-1.5" aria-hidden="true">
@@ -223,7 +223,7 @@
                     Dari baju harian sampai jaket untuk cuaca ekstrem — semua dirancang minimalis agar mudah dipadukan di mana pun kamu berada.
                 </p>
                 <div data-reveal style="--reveal-delay: 180ms">
-                    <button type="button" data-toast="Menampilkan seluruh koleksi SAFIR (preview)"
+                    <button type="button" data-activate-filter="semua"
                             class="group mt-7 inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]">
                         Lihat Koleksi
                         <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:rotate-45">
@@ -239,7 +239,7 @@
                 @foreach ($categories as $i => $category)
                     <li data-reveal style="--reveal-delay: {{ 220 + $i * 90 }}ms" class="w-[68%] shrink-0 snap-start sm:w-[42%] md:w-[30%] lg:w-auto">
                         <button type="button"
-                                data-toast="Kategori {{ $category['name'] }} ({{ $category['count'] }} Produk) segera hadir"
+                                data-activate-filter="{{ \Illuminate\Support\Str::slug($category['name']) }}"
                                 aria-label="{{ $category['name'] }}, {{ $category['count'] }} produk"
                                 class="group relative block aspect-[3/4] w-full cursor-pointer overflow-hidden rounded-2xl bg-[#dcd8cf] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
                             <img src="{{ asset('images/'.$category['image']) }}" alt="" loading="lazy"
@@ -270,7 +270,7 @@
     </section>
 
     {{-- ============ Kenapa Memilih Safir ============ --}}
-    <section id="tentang-kami" class="scroll-mt-6 bg-white py-16 md:py-24" aria-labelledby="tentang-kami-title">
+    <section id="tentang-kami" data-spy="tentang-kami" class="scroll-mt-6 bg-white py-16 md:py-24" aria-labelledby="tentang-kami-title">
         <div class="mx-auto max-w-[1440px] px-5 md:px-10">
             <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
                 <div data-reveal>
@@ -342,7 +342,7 @@
                                      class="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105">
                             </span>
                             <span class="block text-right">
-                                <span class="block text-5xl leading-none font-light tracking-tight text-white md:text-6xl">4.9</span>
+                                <span data-count-up data-count-to="4.9" data-count-decimals="1" class="block text-5xl leading-none font-light tracking-tight text-white md:text-6xl">4.9</span>
                                 <span class="mt-2 block text-xs text-white/70">dari 12.400 ulasan</span>
                             </span>
                         </span>
@@ -649,6 +649,12 @@
     </section>
 
     <x-product-quick-view />
+
+    {{-- Back to top --}}
+    <button type="button" data-back-to-top aria-label="Kembali ke atas" tabindex="-1"
+            class="pointer-events-none fixed right-6 bottom-6 z-40 flex h-11 w-11 translate-y-3 items-center justify-center rounded-full bg-neutral-900 text-white opacity-0 shadow-lg shadow-black/20 transition duration-300 ease-out hover:bg-neutral-800 active:scale-95 data-[visible=true]:pointer-events-auto data-[visible=true]:translate-y-0 data-[visible=true]:opacity-100">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+    </button>
 
     {{-- Toast stack --}}
     <div data-toast-region aria-live="polite" class="pointer-events-none fixed inset-x-0 top-24 z-[60] md:top-28 flex flex-col items-center gap-2 px-4"></div>
