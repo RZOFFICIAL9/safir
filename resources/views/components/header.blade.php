@@ -23,6 +23,7 @@
     // 'dark' = floating over the hero photo (homepage); 'light' = on a white page (e.g. /keranjang).
     $light = $variant === 'light';
     $onCartPage = request()->routeIs('cart');
+    $onOrdersPage = request()->routeIs('orders');
 
     $wordmarkClass = $light ? 'text-neutral-900' : 'text-white';
     $navBarClass = $light ? 'border-neutral-200/70 bg-[#efeeea]' : 'border-white/15 bg-black/25 backdrop-blur-md';
@@ -83,9 +84,11 @@
                     {!! $svg('bag') !!}{!! $badge !!}
                 </button>
             @endif
-            <button type="button" data-open-overlay="account" class="{{ $iconBtn }} hidden sm:inline-flex" aria-label="Akun saya" aria-haspopup="dialog">
+            {{-- Account → "Pesanan Saya"; solid black while on that page --}}
+            <a href="{{ route('orders') }}" class="{{ $onOrdersPage ? $bagActiveClass : $iconBtn }} hidden sm:inline-flex" aria-label="Akun saya — Pesanan Saya"
+               @if ($onOrdersPage) aria-current="page" @endif>
                 {!! $svg('user') !!}
-            </button>
+            </a>
 
             {{-- Mobile toggle --}}
             <button type="button" data-menu-toggle class="{{ $iconBtn }} inline-flex lg:hidden" aria-label="Buka menu" aria-expanded="false" aria-controls="mobile-menu">
@@ -114,7 +117,7 @@
             </ul>
             <div class="mt-2 flex gap-2 border-t border-white/10 px-2 pt-3 pb-1 sm:hidden">
                 <button type="button" data-open-overlay="search" class="{{ $iconBtn }} inline-flex" aria-label="Cari">{!! $svg('search') !!}</button>
-                <button type="button" data-open-overlay="account" class="{{ $iconBtn }} inline-flex" aria-label="Akun saya">{!! $svg('user') !!}</button>
+                <a href="{{ route('orders') }}" class="{{ $onOrdersPage ? $bagActiveClass : $iconBtn }} inline-flex" aria-label="Akun saya — Pesanan Saya">{!! $svg('user') !!}</a>
             </div>
         </nav>
     </div>
