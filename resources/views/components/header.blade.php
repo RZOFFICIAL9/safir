@@ -80,9 +80,9 @@
                     {!! $svg('bag') !!}{!! $badge !!}
                 </a>
             @else
-                <button type="button" data-open-overlay="cart" data-cart-button class="{{ $iconBtn }} relative inline-flex" aria-label="Keranjang belanja" aria-haspopup="dialog">
+                <a href="{{ route('cart') }}" data-cart-button class="{{ $iconBtn }} relative inline-flex" aria-label="Keranjang belanja">
                     {!! $svg('bag') !!}{!! $badge !!}
-                </button>
+                </a>
             @endif
             {{-- Account → "Pesanan Saya"; solid black while on that page --}}
             <a href="{{ route('orders') }}" class="{{ $onOrdersPage ? $bagActiveClass : $iconBtn }} hidden sm:inline-flex" aria-label="Akun saya — Pesanan Saya"

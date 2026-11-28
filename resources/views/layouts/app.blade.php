@@ -41,6 +41,14 @@
         @endphp
         <script type="application/json" data-catalog>@json($catalogJson)</script>
 
+        {{-- Seed order history for the shared state engine (safir_orders) — config/safir.php --}}
+        @php
+            $ordersSeed = collect(config('safir.orders'))->map(fn ($o) => array_merge($o, [
+                'items' => collect($o['items'])->map(fn ($i) => array_merge($i, ['image' => asset('images/'.$i['image'])]))->all(),
+            ]))->values();
+        @endphp
+        <script type="application/json" data-orders-seed>@json($ordersSeed)</script>
+
         {{-- Toast stack (shared by every page) --}}
         <div data-toast-region aria-live="polite" class="pointer-events-none fixed inset-x-0 top-24 z-[60] flex flex-col items-center gap-2 px-4 md:top-28"></div>
     </body>

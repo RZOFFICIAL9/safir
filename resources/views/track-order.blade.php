@@ -81,7 +81,7 @@
             <section class="mt-6 rounded-[24px] bg-[#1e3454] p-6 text-white md:p-8" aria-label="Status pengiriman">
                 <div class="flex flex-col justify-between gap-4 md:flex-row md:items-start">
                     <div>
-                        <p class="text-[10px] font-medium tracking-widest text-white/60 uppercase">Estimasi tiba</p>
+                        <p data-tr-eta-label class="text-[10px] font-medium tracking-widest text-white/60 uppercase">Estimasi tiba</p>
                         <p data-tr-eta class="mt-1 text-2xl font-normal tracking-tight md:text-3xl">Rabu, 28 Oktober 2026</p>
                         <p data-tr-eta-sub class="mt-1.5 text-xs text-white/75">Paketmu sudah di Bandung dan akan diantar besok antara 09:00–17:00.</p>
                     </div>
@@ -233,8 +233,8 @@
                     </section>
 
                     <div>
-                        <button type="button" disabled class="w-full cursor-not-allowed rounded-full bg-[#e6e4de] py-3.5 text-xs font-medium text-neutral-500 md:text-sm">Konfirmasi Pesanan Diterima</button>
-                        <p class="mt-2 text-center text-[11px] text-neutral-400">Tombol aktif setelah paket berstatus "Tiba"</p>
+                        <button type="button" disabled data-tr-confirm class="w-full cursor-not-allowed rounded-full bg-[#e6e4de] py-3.5 text-xs font-medium text-neutral-500 md:text-sm">Konfirmasi Pesanan Diterima</button>
+                        <p data-tr-confirm-hint class="mt-2 text-center text-[11px] text-neutral-400">Tombol aktif setelah paket berstatus "Tiba"</p>
                     </div>
                 </div>
             </div>
