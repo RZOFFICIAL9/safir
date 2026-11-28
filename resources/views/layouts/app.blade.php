@@ -18,7 +18,10 @@
     <body class="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 antialiased">
         @yield('content')
 
-        <x-footer />
+        {{-- Pages may replace the site footer (e.g. the minimal checkout footer on /pesanan-berhasil) --}}
+        @section('footer')
+            <x-footer />
+        @show
 
         @stack('overlays')
 

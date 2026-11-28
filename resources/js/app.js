@@ -1073,7 +1073,7 @@ function initCartPage(overlays) {
             totalEl.dataset.ready = '1';
             if (changed) pop(totalEl); // scale 1.05 → 1 in 200ms
         }
-        lastTotal = { total, count, chosen };
+        lastTotal = { total, count, chosen, subtotal, discount, voucher, gift, shipping };
 
         // Voucher banner
         el('voucher-active').hidden = !voucher;
@@ -1164,13 +1164,16 @@ function initCartPage(overlays) {
         overlays.open('checkout', el('checkout'));
     });
 
-    $('[data-co-confirm]', modal ?? document)?.addEventListener('click', () => {
-        // Only the checked-out (selected) items leave the cart.
+    $('[data-co-confirm]', modal ?? document)?.addEventListener('click', (e) => {
+        if (!lastTotal.count) return;
+        // Snapshot the order for /pesanan-berhasil (and /pesanan-saya), then drop only the checked-out items.
+        store.set(LAST_ORDER_KEY, buildPlacedOrder(lastTotal, payment));
         cart.items = cart.items.filter((i) => !isSelected(i));
         cart.save();
-        overlays.close();
-        toast('Pesanan berhasil dibuat! Terima kasih telah berbelanja di SAFIR.');
-        scrollToTop();
+        e.currentTarget.disabled = true;
+        e.currentTarget.textContent = 'Memproses pesanan…';
+        const home = $('[data-header] a[data-nav="beranda"]')?.href ?? '/';
+        window.location.href = `${home.replace(/\/?$/, '/')}pesanan-berhasil`;
     });
 
     cart.onChange(render);
@@ -1232,6 +1235,168 @@ function h(tag, className = '', text) {
     return el;
 }
 
+/** Vertical tracking timeline shared by /pesanan-saya and /pesanan-berhasil. steps: [{ title, time, state: done|current|todo }] */
+function renderTrackTimeline(steps) {
+    const ol = h('ol', 'mt-6');
+    steps.forEach((s, i) => {
+        const li = h('li', 'relative flex gap-4 pb-6 last:pb-0');
+        if (i < steps.length - 1) {
+            li.appendChild(h('span', `absolute top-4 left-[7px] h-full w-0.5 ${s.state === 'done' ? 'bg-neutral-900' : 'bg-neutral-200'}`));
+        }
+        const dot = {
+            done: 'border-neutral-900 bg-neutral-900',
+            current: 'border-[#1e3454] bg-[#1e3454] ring-4 ring-[#e4ecf4]',
+            todo: 'border-neutral-300 bg-white',
+        }[s.state];
+        li.appendChild(h('span', `relative z-10 mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${dot}`));
+        const txt = h('div');
+        txt.append(
+            h('p', `text-sm ${s.state === 'todo' ? 'text-neutral-400' : 'font-medium text-neutral-900'}`, s.title),
+            h('p', 'mt-0.5 text-xs text-neutral-500', s.time),
+        );
+        li.appendChild(txt);
+        ol.appendChild(li);
+    });
+    return ol;
+}
+
+/* ---------------- Last placed order (checkout → /pesanan-berhasil → /pesanan-saya) ---------------- */
+const LAST_ORDER_KEY = 'safir_last_order';
+const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const pad2 = (n) => String(n).padStart(2, '0');
+const dayMonth = (d) => `${d.getDate()} ${MONTHS_ID[d.getMonth()]}`;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const dayRange = (a, b) =>
+    a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${MONTHS_ID[a.getMonth()]}` : `${dayMonth(a)} – ${dayMonth(b)}`;
+const PAYMENT_LABELS = { 'Virtual Account': 'BCA Virtual Account' };
+
+/** Build the order snapshot saved when "Konfirmasi Pesanan (Preview)" is pressed on /keranjang. */
+function buildPlacedOrder({ chosen, subtotal, discount, voucher, gift, shipping, total }, payment) {
+    const now = new Date();
+    const time = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    const arriveFrom = addDays(now, 2);
+    const arriveTo = addDays(now, 4);
+    return {
+        id: `SFR-${String(now.getFullYear()).slice(2)}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${String(Math.floor(1000 + Math.random() * 9000))}`,
+        date: `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`,
+        dateLabel: `${dayMonth(now)} ${now.getFullYear()}`,
+        paidAt: `${dayMonth(now)} ${now.getFullYear()}, ${time} WIB`,
+        paidShort: `${dayMonth(now)}, ${time}`,
+        shipEta: `Est. ${dayMonth(addDays(now, 1))}`,
+        arriveEta: `Est. ${dayRange(arriveFrom, arriveTo)}`,
+        arriveRange: `${dayRange(arriveFrom, arriveTo)} ${arriveTo.getFullYear()}`,
+        payment: PAYMENT_LABELS[payment] ?? payment,
+        voucher: voucher || '',
+        subtotal,
+        discount,
+        gift,
+        shipping,
+        total,
+        items: chosen.map((i) => ({
+            name: i.name,
+            color: i.color ?? defaultColor(i.name),
+            size: i.size,
+            qty: i.qty,
+            price: i.price,
+            image: i.image,
+        })),
+    };
+}
+
+/* ---------------- /pesanan-berhasil page ---------------- */
+function initSuccessPage(overlays) {
+    const page = $('[data-success-page]');
+    if (!page) return;
+
+    let order = store.get(LAST_ORDER_KEY, null);
+    const fromCheckout = Boolean(order?.id && order?.items?.length);
+    if (!fromCheckout) {
+        try {
+            order = JSON.parse($('[data-success-default]', page).textContent);
+        } catch {
+            return;
+        }
+    }
+
+    const set = (sel, text) => $$(sel, page).forEach((el) => (el.textContent = text));
+
+    // The Blade markup already shows the reference order; only re-render for a real checkout.
+    if (fromCheckout) {
+        set('[data-os-id]', `#${order.id}`);
+        set('[data-os-paid]', order.paidAt);
+        set('[data-os-total]', formatRupiah(order.total));
+        set('[data-os-paidshort]', order.paidShort);
+        set('[data-os-shipeta]', order.shipEta);
+        set('[data-os-arriveeta]', order.arriveEta);
+        set('[data-os-arriverange]', order.arriveRange);
+        set('[data-os-method]', order.payment);
+        set('[data-os-subtotal]', formatRupiah(order.subtotal));
+        set('[data-os-qty]', `${order.items.reduce((n, i) => n + i.qty, 0)} item`);
+
+        $('[data-os-discount-row]', page).hidden = !order.discount;
+        set('[data-os-discount-label]', order.voucher ? `Voucher ${order.voucher}` : 'Diskon');
+        set('[data-os-discount]', `-${formatRupiah(order.discount)}`);
+        $('[data-os-gift-row]', page).hidden = !order.gift;
+        set('[data-os-shipping]', order.shipping ? formatRupiah(order.shipping) : 'Gratis');
+
+        $('[data-os-items]', page).replaceChildren(
+            ...order.items.map((i) => {
+                const li = h('li', 'flex items-center gap-4 py-4 last:pb-0');
+                const thumb = h('span', 'h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-[#dcd8cf]');
+                const img = h('img', 'h-full w-full object-cover');
+                img.src = i.image;
+                img.alt = i.name;
+                thumb.appendChild(img);
+                const mid = h('div', 'min-w-0 flex-1');
+                mid.append(h('p', 'truncate text-sm font-medium text-neutral-900', i.name), h('p', 'mt-0.5 text-xs text-neutral-500', `${i.color} · ${i.size} · ${i.qty}×`));
+                li.append(thumb, mid, h('p', 'shrink-0 text-sm font-medium text-neutral-900', formatRupiah(i.price * i.qty)));
+                return li;
+            }),
+        );
+    }
+
+    $('[data-os-copy]', page)?.addEventListener('click', async () => {
+        const ok = await copyText(order.id);
+        toast(ok ? 'Nomor pesanan disalin' : `Salin manual: ${order.id}`);
+    });
+
+    $('[data-os-invoice]', page)?.addEventListener('click', () => toast(`Mengunduh Invoice #${order.id}.pdf...`));
+
+    $('[data-os-track]', page)?.addEventListener('click', () => {
+        const modal = $('[data-overlay="success-track"]');
+        if (!modal) return;
+        $('[data-m-eyebrow]', modal).textContent = `#${order.id}`;
+
+        const summary = h('div', 'flex items-center justify-between gap-4 rounded-2xl bg-[#f4f3ef] px-4 py-3 text-sm');
+        const left = h('div');
+        left.append(
+            h('p', 'text-xs text-neutral-500', 'Kurir · No. resi'),
+            h('p', 'mt-0.5 font-medium text-neutral-900', `Safir Express · SFX${order.id.replace(/\D/g, '').slice(-8)}`),
+        );
+        const pill = h('span', `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${ORDER_STATUS.dikemas.cls}`);
+        pill.innerHTML = svgIcon(ORDER_STATUS.dikemas.icon);
+        pill.append(ORDER_STATUS.dikemas.label);
+        summary.append(left, pill);
+
+        const timeline = renderTrackTimeline([
+            { title: 'Pesanan dibuat & pembayaran diterima', time: `${order.paidShort} WIB · ${order.payment}`, state: 'done' },
+            { title: 'Dikemas di gudang Safir, Jakarta', time: 'Sedang diproses', state: 'current' },
+            { title: 'Diserahkan ke kurir Safir Express', time: order.shipEta, state: 'todo' },
+            { title: 'Dalam perjalanan ke Bandung', time: 'Menunggu pickup kurir', state: 'todo' },
+            { title: 'Tiba di tujuan', time: order.arriveEta, state: 'todo' },
+        ]);
+
+        const address = h('div', 'mt-6 flex items-start gap-3 border-t border-neutral-100 pt-5');
+        address.insertAdjacentHTML('afterbegin', svgIcon('pin', 'mt-0.5 h-4 w-4 shrink-0 text-neutral-500'));
+        const box = h('div');
+        box.append(h('p', 'text-xs text-neutral-500', 'Alamat pengiriman'), h('p', 'mt-0.5 text-sm text-neutral-900', 'Raka Pratama · Jl. Dago Asri No. 12, Coblong, Bandung 40135'));
+        address.appendChild(box);
+
+        $('[data-m-body]', modal).replaceChildren(summary, timeline, address);
+        overlays.open('success-track', $('[data-os-track]', page));
+    });
+}
+
 function initOrdersPage(overlays) {
     const page = $('[data-orders-page]');
     if (!page) return;
@@ -1243,6 +1408,24 @@ function initOrdersPage(overlays) {
     } catch {
         orders = [];
     }
+
+    // The order just placed via /keranjang → /pesanan-berhasil appears at the top as "Dikemas".
+    const placed = store.get(LAST_ORDER_KEY, null);
+    if (placed?.id && placed.items?.length && !orders.some((o) => o.id === placed.id)) {
+        orders.unshift({
+            id: placed.id,
+            date: placed.date,
+            dateLabel: placed.dateLabel,
+            status: 'dikemas',
+            payment: placed.payment,
+            discount: placed.discount,
+            discountLabel: placed.voucher ? `Voucher ${placed.voucher}` : 'Diskon',
+            gift: placed.gift,
+            shipping: placed.shipping,
+            note: 'Pembayaran diterima · pesanan sedang dikemas, dikirim maks. 1×24 jam',
+            items: placed.items,
+        });
+    }
     const saved = store.get(ORDERS_KEY, {});
     orders.forEach((o) => saved[o.id] && Object.assign(o, saved[o.id]));
     const persist = (o) => {
@@ -1252,7 +1435,7 @@ function initOrdersPage(overlays) {
     };
 
     const subtotalOf = (o) => o.items.reduce((n, i) => n + i.price * i.qty, 0);
-    const totalOf = (o) => subtotalOf(o) - (o.discount || 0) + (o.shipping || 0);
+    const totalOf = (o) => subtotalOf(o) - (o.discount || 0) + (o.gift || 0) + (o.shipping || 0);
     const qtyOf = (o) => o.items.reduce((n, i) => n + i.qty, 0);
     const variantOf = (i) => (i.size && i.size !== 'One Size' ? `${i.color}, ${i.size}` : i.color);
     const short = (o) => o.dateLabel.replace(/ \d{4}$/, '');
@@ -1481,26 +1664,7 @@ function initOrdersPage(overlays) {
         pill.append(ORDER_STATUS[o.status].label);
         summary.append(left, pill);
 
-        const ol = h('ol', 'mt-6');
-        steps.forEach((s, i) => {
-            const li = h('li', 'relative flex gap-4 pb-6 last:pb-0');
-            if (i < steps.length - 1) {
-                li.appendChild(h('span', `absolute top-4 left-[7px] h-full w-0.5 ${s.state === 'done' ? 'bg-neutral-900' : 'bg-neutral-200'}`));
-            }
-            const dot = {
-                done: 'border-neutral-900 bg-neutral-900',
-                current: 'border-[#1e3454] bg-[#1e3454] ring-4 ring-[#e4ecf4]',
-                todo: 'border-neutral-300 bg-white',
-            }[s.state];
-            li.appendChild(h('span', `relative z-10 mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${dot}`));
-            const txt = h('div');
-            txt.append(
-                h('p', `text-sm ${s.state === 'todo' ? 'text-neutral-400' : 'font-medium text-neutral-900'}`, s.title),
-                h('p', 'mt-0.5 text-xs text-neutral-500', s.time),
-            );
-            li.appendChild(txt);
-            ol.appendChild(li);
-        });
+        const ol = renderTrackTimeline(steps);
 
         const address = infoRow('pin', 'Alamat pengiriman', 'Jl. Senopati No. 21, Jakarta Selatan');
         address.classList.add('mt-6', 'border-t', 'border-neutral-100', 'pt-5');
@@ -1537,6 +1701,7 @@ function initOrdersPage(overlays) {
         };
         row(`Subtotal (${qtyOf(o)} item)`, formatRupiah(subtotalOf(o)));
         if (o.discount) row(o.discountLabel ?? 'Diskon', `-${formatRupiah(o.discount)}`, 'text-[#1e3454]');
+        if (o.gift) row('Bungkus hadiah', formatRupiah(o.gift));
         row('Ongkos kirim', o.shipping ? formatRupiah(o.shipping) : 'Gratis', o.shipping ? 'text-neutral-900' : 'text-[#1e3454]');
 
         const total = h('div', 'flex items-baseline justify-between gap-4');
@@ -1996,6 +2161,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initCartPage(overlays);
     initRecSlider();
     initOrdersPage(overlays);
+    initSuccessPage(overlays);
     initStorageSync();
     const openQuickView = initQuickView(overlays);
     initSearch(overlays, openQuickView);
