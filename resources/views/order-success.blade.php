@@ -190,10 +190,10 @@
                         <h2 id="shipping-title" class="font-medium text-neutral-900">Pengiriman</h2>
                     </div>
                     <dl class="space-y-2.5 text-xs md:text-sm">
-                        <div class="{{ $row }}"><dt class="text-neutral-500">Kurir</dt><dd class="text-right text-neutral-900">Safir Express</dd></div>
+                        <div class="{{ $row }}"><dt class="text-neutral-500">Kurir</dt><dd data-os-courier class="text-right text-neutral-900">Safir Express</dd></div>
                         <div class="{{ $row }}"><dt class="text-neutral-500">Estimasi tiba</dt><dd data-os-arriveRange class="text-right text-neutral-900">{{ $default['arriveRange'] }}</dd></div>
-                        <div class="{{ $row }}"><dt class="text-neutral-500">Penerima</dt><dd class="text-right text-neutral-900">Raka Pratama</dd></div>
-                        <div class="{{ $row }}"><dt class="shrink-0 text-neutral-500">Alamat</dt><dd class="max-w-[220px] text-right leading-relaxed text-neutral-900">Jl. Dago Asri No. 12, Coblong, Bandung 40135</dd></div>
+                        <div class="{{ $row }}"><dt class="text-neutral-500">Penerima</dt><dd data-os-recipient class="text-right text-neutral-900">Raka Pratama</dd></div>
+                        <div class="{{ $row }}"><dt class="shrink-0 text-neutral-500">Alamat</dt><dd data-os-address class="max-w-[220px] text-right leading-relaxed text-neutral-900">Jl. Dago Asri No. 12, Coblong, Bandung 40135</dd></div>
                     </dl>
                 </section>
             </div>
