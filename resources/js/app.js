@@ -354,7 +354,42 @@ const store = {
             /* storage unavailable (private mode) — state still works for this visit */
         }
     },
+    has(key) {
+        try {
+            return localStorage.getItem(key) !== null;
+        } catch {
+            return false;
+        }
+    },
+    remove(key) {
+        try {
+            localStorage.removeItem(key);
+        } catch {
+            /* ignore */
+        }
+    },
 };
+
+/*
+ * =====================================================================
+ *  SAFIR state engine (localStorage) — one source of truth for all pages
+ * ---------------------------------------------------------------------
+ *  safir_cart              cart lines  { id, name, variant, size, price, compare, category, image, qty, checked }
+ *  safir_checkout_draft    active checkout (items, voucherCode, discountPercent, address…, courier…, paymentMethod)
+ *  safir_orders            order history (seeded from config/safir.php, new orders prepended on payment)
+ *  safir_active_order_id   order shown on /pesanan-berhasil and /lacak-pesanan
+ *  (+ safir:wishlist for hearts)
+ *  Defaults are seeded only when a key has never existed.
+ * =====================================================================
+ */
+const STATE_KEYS = {
+    cart: 'safir_cart',
+    draft: 'safir_checkout_draft',
+    orders: 'safir_orders',
+    activeOrder: 'safir_active_order_id',
+};
+// Keys used by earlier builds — migrated once, then removed.
+const LEGACY_KEYS = { cart: 'safir:cart', voucher: 'safir:voucher', payment: 'safir:payment', orderStatus: 'safir:orders', lastOrder: 'safir_last_order' };
 
 /* ---------------- Product variants (dummy catalog data) ---------------- */
 const PRODUCT_COLORS = {
@@ -392,7 +427,14 @@ const wishlist = {
 };
 
 /* ---------------- Cart (state + badge + drawer) ---------------- */
-const CART_KEY = 'safir:cart';
+const CART_KEY = STATE_KEYS.cart;
+
+/** Reference cart (matches the /keranjang design) — only seeded when safir_cart has never existed. */
+const SEED_CART = [
+    { name: 'Voyager Parka — Navy', category: 'Jaket Travel', price: 1290000, compare: 1590000, color: 'Navy', size: 'M', qty: 1, stock: 4 },
+    { name: 'Trail Cargo Pants — Olive', category: 'Celana', price: 489000, compare: 589000, color: 'Olive', size: 'L', qty: 1 },
+    { name: 'Merino Travel Tee', category: 'Baju', price: 359000, compare: 429000, color: 'Charcoal', size: 'M', qty: 2 },
+];
 
 const cart = {
     items: [],
@@ -401,11 +443,33 @@ const cart = {
     load() {
         if (this.loaded) return;
         this.loaded = true;
-        const raw = store.get(CART_KEY, []);
-        this.items = Array.isArray(raw) ? raw.filter((i) => i && i.id && i.qty > 0) : [];
+        if (!store.has(CART_KEY) && store.has(LEGACY_KEYS.cart)) {
+            // Migrate the cart saved by an earlier build.
+            store.set(CART_KEY, store.get(LEGACY_KEYS.cart, []));
+            store.remove(LEGACY_KEYS.cart);
+        }
+        if (!store.has(CART_KEY)) {
+            const images = new Map(catalogProducts().map((el) => [el.dataset.name, el.dataset.image]));
+            this.items = SEED_CART.map((i) => ({ ...i, id: this.makeId(i.name, i.color, i.size), image: images.get(i.name) ?? '', selected: true }));
+            this.persist();
+            return;
+        }
+        this.items = this.fromStorage(store.get(CART_KEY, []));
+    },
+    /** Storage format uses `variant` + `checked`; in memory the code works with `color` + `selected`. */
+    fromStorage(raw) {
+        return (Array.isArray(raw) ? raw : [])
+            .filter((i) => i && i.id && i.qty > 0)
+            .map(({ variant, checked, ...i }) => ({ ...i, color: i.color ?? variant, selected: checked ?? i.selected ?? true }));
+    },
+    toStorage() {
+        return this.items.map(({ color, selected, ...i }) => ({ ...i, variant: color, checked: selected !== false }));
+    },
+    persist() {
+        store.set(CART_KEY, this.toStorage());
     },
     save() {
-        store.set(CART_KEY, this.items);
+        this.persist();
         this.listeners.forEach((fn) => fn(this));
     },
     onChange(fn) {
@@ -476,8 +540,8 @@ const cart = {
 function initCart(overlays) {
     const badge = $('[data-cart-badge]');
     const bagButton = $('[data-cart-button]');
-    const drawer = $('[data-overlay="cart"]');
-    if (!drawer) return;
+    // The header badge lives on every page with the main navbar; the (legacy) drawer may be absent.
+    const drawer = $('[data-overlay="cart"]') ?? document.createElement('div');
 
     const list = $('[data-cart-items]', drawer);
     const template = $('[data-cart-item-template]', drawer);
@@ -503,11 +567,12 @@ function initCart(overlays) {
     };
 
     const renderDrawer = () => {
+        if (!list || !template || !filled) return;
         const empty = cart.items.length === 0;
         emptyEls.forEach((el) => (el.hidden = !empty));
         filled.hidden = empty;
-        titleCount.textContent = `(${cart.count})`;
-        subtotal.textContent = formatRupiah(cart.subtotal);
+        if (titleCount) titleCount.textContent = `(${cart.count})`;
+        if (subtotal) subtotal.textContent = formatRupiah(cart.subtotal);
 
         list.replaceChildren(
             ...cart.items.map((item) => {
@@ -670,14 +735,14 @@ function initQuickView(overlays) {
             image: d.image,
         });
         overlays.close();
-        // On /keranjang the list itself is the cart: "Lihat" scrolls to it instead of opening the drawer.
+        // On /keranjang the list itself is the cart: the quick link scrolls to it; elsewhere it opens /keranjang.
         const cartPage = $('[data-cart-page]');
         toast('Ditambahkan ke keranjang', {
-            label: 'Lihat',
+            label: cartPage ? 'Lihat' : 'Lihat Keranjang',
             onClick: () =>
                 cartPage
                     ? $('[data-cp-items]', cartPage)?.closest('section')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
-                    : overlays.open('cart', $('[data-cart-button]')),
+                    : (window.location.href = pageUrl('keranjang')),
         });
     });
 
@@ -828,13 +893,11 @@ function catalogProducts() {
 const FREE_SHIPPING_MIN = 500000;
 const SHIPPING_FEE = 25000;
 const GIFT_WRAP_FEE = 15000;
-const VOUCHER_KEY = 'safir:voucher';
 const VOUCHERS = {
     SAFIR10: { pct: 0.1, desc: 'Diskon 10% pembelian pertama' },
     TRAVEL20: { pct: 0.2, desc: 'Diskon 20% koleksi travel' },
 };
 
-const PAYMENT_KEY = 'safir:payment';
 
 function initCartPage(overlays) {
     const page = $('[data-cart-page]');
@@ -847,25 +910,41 @@ function initCartPage(overlays) {
     const giftBox = el('gift');
     const voucherForm = el('voucher-form');
 
-    // Seed the reference items so the page isn't empty on a first visit.
-    if (cart.items.length === 0) {
-        const img = (file) => `${page.dataset.productImages}/${file}`;
-        cart.items = [
-            { name: 'Voyager Parka — Navy', category: 'Jaket Travel', price: 1290000, compare: 1590000, color: 'Navy', size: 'M', qty: 1, stock: 4, image: img('voyager-parka-navy.jpg') },
-            { name: 'Trail Cargo Pants — Olive', category: 'Celana', price: 489000, compare: 589000, color: 'Olive', size: 'L', qty: 1, image: img('trail-cargo-pants-olive.jpg') },
-            { name: 'Merino Travel Tee', category: 'Baju', price: 359000, compare: 429000, color: 'Charcoal', size: 'M', qty: 2, image: img('merino-travel-tee.jpg') },
-        ].map((i) => ({ ...i, id: cart.makeId(i.name, i.color, i.size), selected: true }));
-        cart.save();
-    }
-
-    // Voucher: SAFIR10 is active by default until the shopper removes it.
-    let voucher = store.get(VOUCHER_KEY, 'SAFIR10');
+    // Voucher / gift wrap / payment category live in safir_checkout_draft so they survive reloads
+    // and flow into /pengiriman and /pembayaran. SAFIR10 is active until the shopper removes it.
+    const saved = checkoutDraft.read() ?? {};
+    let voucher = 'voucherCode' in saved ? saved.voucherCode : store.get(LEGACY_KEYS.voucher, 'SAFIR10');
     if (voucher && !VOUCHERS[voucher]) voucher = '';
-    let giftWrap = false;
+    store.remove(LEGACY_KEYS.voucher);
+    let giftWrap = Boolean(saved.giftWrap);
+    giftBox.checked = giftWrap;
     // Latest computed totals — shared by the summary and the Checkout Preview Modal.
     let lastTotal = { total: 0, count: 0, chosen: [] };
 
     const isSelected = (i) => i.selected !== false;
+
+    /** Mirror the checked lines + voucher + gift wrap into safir_checkout_draft (keeps any delivery data). */
+    const syncDraft = () => {
+        const { chosen, subtotal, discount, voucher: code, gift } = lastTotal;
+        checkoutDraft.merge({
+            fromCart: true,
+            items: chosen.map((i) => ({
+                id: i.id,
+                name: i.name,
+                color: i.color ?? defaultColor(i.name),
+                size: i.size,
+                qty: i.qty,
+                price: i.price,
+                image: i.image,
+            })),
+            subtotal,
+            discount,
+            voucherCode: code || '',
+            discountPercent: code ? Math.round(VOUCHERS[code].pct * 100) : 0,
+            giftWrap: gift,
+            paymentCategory: payment,
+        });
+    };
 
     const optionsFor = (current, all) => (all.includes(current) ? all : [current, ...all]);
 
@@ -1074,6 +1153,7 @@ function initCartPage(overlays) {
             if (changed) pop(totalEl); // scale 1.05 → 1 in 200ms
         }
         lastTotal = { total, count, chosen, subtotal, discount, voucher, gift, shipping };
+        syncDraft();
 
         // Voucher banner
         el('voucher-active').hidden = !voucher;
@@ -1099,7 +1179,7 @@ function initCartPage(overlays) {
         const code = voucherForm.code.value.trim().toUpperCase();
         if (!VOUCHERS[code]) return toast('Kode voucher tidak valid');
         voucher = code;
-        store.set(VOUCHER_KEY, voucher);
+        checkoutDraft.merge({ voucherCode: voucher, discountPercent: Math.round(VOUCHERS[voucher].pct * 100) });
         voucherForm.code.value = '';
         render();
         toast(`Voucher ${code} berhasil dipakai`);
@@ -1108,7 +1188,7 @@ function initCartPage(overlays) {
     el('voucher-remove').addEventListener('click', () => {
         const old = voucher;
         voucher = '';
-        store.set(VOUCHER_KEY, '');
+        checkoutDraft.merge({ voucherCode: '', discountPercent: 0 });
         render();
         toast(`Voucher ${old} dilepas`);
     });
@@ -1117,7 +1197,8 @@ function initCartPage(overlays) {
     const paymentWrap = el('payments');
     const paymentOn = ['border-neutral-900', 'bg-neutral-900', 'text-white'];
     const paymentOff = ['border-neutral-200/80', 'bg-white', 'text-neutral-700', 'hover:border-neutral-400'];
-    let payment = store.get(PAYMENT_KEY, 'Virtual Account');
+    let payment = saved.paymentCategory ?? store.get(LEGACY_KEYS.payment, 'Virtual Account');
+    store.remove(LEGACY_KEYS.payment);
     const paintPayment = () =>
         $$('[data-payment]', paymentWrap).forEach((btn) => {
             const on = btn.dataset.payment === payment;
@@ -1131,33 +1212,16 @@ function initCartPage(overlays) {
         btn.addEventListener('click', () => {
             if (payment === btn.dataset.payment) return;
             payment = btn.dataset.payment;
-            store.set(PAYMENT_KEY, payment);
+            checkoutDraft.merge({ paymentCategory: payment });
             paintPayment();
             pop(btn, [0.94, 1], 200);
         }),
     );
 
-    // ----- Lanjut ke Checkout → /pengiriman (checked items + voucher saved as a draft) -----
+    // ----- Lanjut ke Checkout → /pengiriman (checked items + voucher snapshot in the draft) -----
     el('checkout').addEventListener('click', (e) => {
-        const { count, chosen, subtotal, discount, voucher: code, gift } = lastTotal;
-        if (!count) return toast('Pilih minimal 1 produk untuk checkout');
-        store.set(CHECKOUT_DRAFT_KEY, {
-            items: chosen.map((i) => ({
-                id: i.id,
-                name: i.name,
-                color: i.color ?? defaultColor(i.name),
-                size: i.size,
-                qty: i.qty,
-                price: i.price,
-                image: i.image,
-            })),
-            subtotal,
-            discount,
-            voucher: code || '',
-            voucherPct: code ? VOUCHERS[code].pct : 0,
-            gift,
-            payment,
-        });
+        if (!lastTotal.count) return toast('Pilih minimal 1 produk untuk checkout');
+        syncDraft();
         e.currentTarget.disabled = true;
         window.location.href = pageUrl('pengiriman');
     });
@@ -1192,7 +1256,6 @@ async function copyText(text) {
 }
 
 /* ---------------- /pesanan-saya page ---------------- */
-const ORDERS_KEY = 'safir:orders';
 const ORDER_ICONS = {
     truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
@@ -1247,7 +1310,6 @@ function renderTrackTimeline(steps) {
 }
 
 /* ---------------- Last placed order (checkout → /pesanan-berhasil → /pesanan-saya) ---------------- */
-const LAST_ORDER_KEY = 'safir_last_order';
 const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const pad2 = (n) => String(n).padStart(2, '0');
 const dayMonth = (d) => `${d.getDate()} ${MONTHS_ID[d.getMonth()]}`;
@@ -1257,8 +1319,22 @@ const dayRange = (a, b) =>
 const PAYMENT_LABELS = { 'Virtual Account': 'BCA Virtual Account' };
 
 /** Build the order snapshot saved when "Konfirmasi Pesanan (Preview)" is pressed on /keranjang. */
+/** Current wall-clock time in WIB (Asia/Jakarta), as a local Date for easy date math. */
+function nowWIB() {
+    try {
+        const parts = Object.fromEntries(
+            new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+                .formatToParts(new Date())
+                .map((p) => [p.type, p.value]),
+        );
+        return new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour) % 24, Number(parts.minute));
+    } catch {
+        return new Date();
+    }
+}
+
 function buildPlacedOrder({ chosen, subtotal, discount, voucher, gift, shipping, total }, payment) {
-    const now = new Date();
+    const now = nowWIB();
     const time = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
     const arriveFrom = addDays(now, 2);
     const arriveTo = addDays(now, 4);
@@ -1289,8 +1365,158 @@ function buildPlacedOrder({ chosen, subtotal, discount, voucher, gift, shipping,
     };
 }
 
+/* ---------------- safir_orders (order history) ---------------- */
+const ORDERS_STATE_KEY = STATE_KEYS.orders;
+const ACTIVE_ORDER_KEY = STATE_KEYS.activeOrder;
+
+const orderStore = {
+    seed() {
+        try {
+            return JSON.parse($('[data-orders-seed]')?.textContent ?? '[]');
+        } catch {
+            return [];
+        }
+    },
+    /** All orders, newest first. Seeds the 5 reference orders the first time (and migrates older keys). */
+    all() {
+        if (!store.has(ORDERS_STATE_KEY)) {
+            const list = this.seed();
+            if (!list.length) return []; // no seed on this page — don't persist an empty history
+            const legacyStatus = store.get(LEGACY_KEYS.orderStatus, null);
+            if (legacyStatus && typeof legacyStatus === 'object') list.forEach((o) => legacyStatus[o.id] && Object.assign(o, legacyStatus[o.id]));
+            const legacyLast = store.get(LEGACY_KEYS.lastOrder, null);
+            if (legacyLast?.id && legacyLast.items?.length && !list.some((o) => o.id === legacyLast.id)) {
+                list.unshift({
+                    ...legacyLast,
+                    status: 'dikemas',
+                    discountLabel: legacyLast.voucher ? `Voucher ${legacyLast.voucher}` : 'Diskon',
+                    note: 'Pembayaran diterima · pesanan sedang dikemas, dikirim maks. 1×24 jam',
+                });
+                store.set(ACTIVE_ORDER_KEY, legacyLast.id);
+            }
+            store.set(ORDERS_STATE_KEY, list);
+            store.remove(LEGACY_KEYS.orderStatus);
+            store.remove(LEGACY_KEYS.lastOrder);
+        }
+        const list = store.get(ORDERS_STATE_KEY, []);
+        return Array.isArray(list) ? list : [];
+    },
+    save(list) {
+        store.set(ORDERS_STATE_KEY, list);
+    },
+    get(id) {
+        return id ? this.all().find((o) => o.id === id) ?? null : null;
+    },
+    add(order) {
+        this.save([order, ...this.all().filter((o) => o.id !== order.id)]);
+    },
+    update(id, patch) {
+        const list = this.all();
+        const order = list.find((o) => o.id === id);
+        if (!order) return null;
+        Object.assign(order, patch);
+        this.save(list);
+        return order;
+    },
+    activeId() {
+        return store.get(ACTIVE_ORDER_KEY, null);
+    },
+    setActive(id) {
+        store.set(ACTIVE_ORDER_KEY, id);
+    },
+    /** Unique order id (SFR-YYMMDD-XXXX) based on the WIB date. */
+    newId(now = nowWIB()) {
+        const taken = new Set(this.all().map((o) => o.id));
+        let id;
+        do {
+            id = `SFR-${String(now.getFullYear()).slice(2)}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+        } while (taken.has(id));
+        return id;
+    },
+};
+
+/** Resi SFX-XXXX-XXXX-XXXX (random digits). */
+const newResi = () => `SFX-${Array.from({ length: 3 }, () => String(Math.floor(1000 + Math.random() * 9000))).join('-')}`;
+
+/** Timeline entry for an order history (newest first): { date, time, title, desc }. */
+function timelineEntry(title, desc, at = nowWIB()) {
+    return { date: `${dayMonth(at)} ${at.getFullYear()}`, time: `${pad2(at.getHours())}:${pad2(at.getMinutes())} WIB`, title, desc };
+}
+
 /* ---------------- Checkout flow helpers ---------------- */
-const CHECKOUT_DRAFT_KEY = 'safir_checkout_draft';
+const CHECKOUT_DRAFT_KEY = STATE_KEYS.draft;
+
+/**
+ * safir_checkout_draft (flat, as stored):
+ *   items[], subtotal, discount, voucherCode, discountPercent, giftWrap, fromCart, paymentCategory,
+ *   addressKey, addressLabel, recipient, phone, phoneDisplay, fullAddress, successAddress, note, pin,
+ *   courierKey, courierName, courierEstimate, shippingCost, paymentKey, paymentChoice, paymentMethod
+ * The /pengiriman and /pembayaran code works with a nested view (voucher, voucherPct, gift, delivery{…}).
+ */
+const checkoutDraft = {
+    read() {
+        const d = store.get(CHECKOUT_DRAFT_KEY, null);
+        return d && typeof d === 'object' ? d : null;
+    },
+    merge(patch) {
+        const next = { ...(this.read() ?? {}), ...patch, updatedAt: Date.now() };
+        store.set(CHECKOUT_DRAFT_KEY, next);
+        return next;
+    },
+    clear() {
+        store.remove(CHECKOUT_DRAFT_KEY);
+    },
+    toInternal(d) {
+        if (!d) return null;
+        const hasDelivery = Boolean(d.courierName || d.fullAddress);
+        return {
+            items: d.items ?? [],
+            subtotal: d.subtotal,
+            discount: d.discount,
+            voucher: d.voucherCode ?? d.voucher ?? '',
+            voucherPct: d.discountPercent != null ? d.discountPercent / 100 : d.voucherPct,
+            gift: d.giftWrap ?? d.gift ?? 0,
+            payment: d.paymentCategory ?? d.payment,
+            paymentKey: d.paymentKey,
+            paymentChoice: d.paymentChoice,
+            fromCart: d.fromCart,
+            delivery: hasDelivery
+                ? {
+                      addressKey: d.addressKey,
+                      addressLabel: d.addressLabel,
+                      recipient: d.recipient,
+                      phone: d.phone,
+                      phoneDisplay: d.phoneDisplay,
+                      addressLine: d.fullAddress,
+                      successAddress: d.successAddress,
+                      courier: d.courierName,
+                      courierKey: d.courierKey,
+                      fee: d.shippingCost ?? 0,
+                      etaLabel: d.courierEstimate,
+                      note: d.note,
+                      pin: d.pin,
+                  }
+                : d.delivery,
+        };
+    },
+    deliveryPatch(dl) {
+        return {
+            addressKey: dl.addressKey ?? null,
+            addressLabel: dl.addressLabel,
+            recipient: dl.recipient,
+            phone: dl.phone,
+            phoneDisplay: dl.phoneDisplay,
+            fullAddress: dl.addressLine,
+            successAddress: dl.successAddress,
+            courierKey: dl.courierKey,
+            courierName: dl.courier,
+            courierEstimate: dl.etaLabel,
+            shippingCost: dl.fee,
+            note: dl.note ?? '',
+            pin: dl.pin,
+        };
+    },
+};
 
 /** Absolute URL for an app path, based on the SAFIR wordmark link (works with any base URL). */
 function pageUrl(path) {
@@ -1316,9 +1542,9 @@ function initShippingPage() {
     const field = (name) => $(`[data-sp-field="${name}"]`, page);
 
     // ----- Draft from /keranjang (fallback: reference order) -----
-    const stored = store.get(CHECKOUT_DRAFT_KEY, null);
+    const stored = checkoutDraft.read();
     const fromCart = Boolean(stored?.items?.length);
-    const draft = fromCart ? stored : json('[data-sp-default-draft]');
+    const draft = fromCart ? checkoutDraft.toInternal(stored) : json('[data-sp-default-draft]');
     draft.subtotal ??= draft.items.reduce((n, i) => n + i.price * i.qty, 0);
     draft.voucherPct ??= draft.voucher ? VOUCHERS[draft.voucher]?.pct ?? 0 : 0;
     draft.discount ??= Math.round(draft.subtotal * draft.voucherPct);
@@ -1546,6 +1772,91 @@ function initShippingPage() {
         el.addEventListener('input', () => el.classList.remove('border-red-400', 'ring-2', 'ring-red-100'), { once: true });
     };
 
+    /** Current address + courier as a delivery object (the shape /pembayaran and the order use). */
+    const currentDelivery = () => {
+        const c = couriers[courierKey];
+        const full = textarea.value.trim();
+        const district = field('district').value;
+        const city = field('city').value;
+        const province = field('province').value;
+        const cityShort = city.replace(/^(Kota|Kab\.) /, '');
+        const postcode = field('postcode').value.trim();
+        const street = full.split(',')[0].trim();
+        const rawPhone = field('phone').value.trim();
+        const digits = rawPhone.replace(/\D/g, '').replace(/^0+/, '').replace(/^62/, '');
+        const store_ = 'Safir Store Dago, Jl. Ir. H. Juanda No. 88, Bandung';
+        return {
+            addressKey,
+            addressLabel: label,
+            recipient: field('name').value.trim(),
+            phone: `+62 ${rawPhone}`,
+            phoneDisplay: digits ? `0${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`.replace(/-+$/, '') : '',
+            addressLine: c.deliver ? `${street}, ${district}, ${cityShort}, ${province} ${postcode}`.trim() : store_,
+            successAddress: c.deliver ? `${street}, ${district}, ${cityShort} ${postcode}`.trim() : store_,
+            courier: c.name,
+            courierKey,
+            fee: c.fee,
+            etaLabel: courierKey === 'express' ? 'Estimasi tiba 28–30 Okt 2026' : c.eta,
+            note: field('note').value.trim(),
+            pin,
+            // raw form values so the form can be restored after a reload
+            form: { full, district, city, province, postcode, phone: rawPhone, name: field('name').value.trim(), primary: field('primary').checked },
+        };
+    };
+
+    /** Persist the whole shipping step into safir_checkout_draft (called on every change). */
+    const saveDraft = () => {
+        const dl = currentDelivery();
+        checkoutDraft.merge({
+            items: draft.items,
+            subtotal: draft.subtotal,
+            discount: draft.discount,
+            voucherCode: draft.voucher || '',
+            discountPercent: Math.round((draft.voucherPct || 0) * 100),
+            giftWrap: draft.gift,
+            fromCart: Boolean(stored?.fromCart),
+            ...checkoutDraft.deliveryPatch(dl),
+            addressForm: dl.form,
+        });
+    };
+
+    // Live-save: address cards, labels, couriers and any form edit.
+    addressCards.forEach((c) => c.addEventListener('click', () => setTimeout(saveDraft, 0)));
+    courierCards.forEach((c) => c.addEventListener('click', () => setTimeout(saveDraft, 0)));
+    labels.forEach((b) => b.addEventListener('click', () => setTimeout(saveDraft, 0)));
+    q('new').addEventListener('click', () => setTimeout(saveDraft, 0));
+    q('form').addEventListener('input', saveDraft);
+    q('form').addEventListener('change', saveDraft);
+    map.addEventListener('click', () => setTimeout(saveDraft, 0));
+
+    // ----- Restore a previous visit (reload / back from /pembayaran) -----
+    const savedDraft = fromCart ? stored : null;
+    if (savedDraft?.courierName) {
+        if (savedDraft.addressKey && addresses[savedDraft.addressKey]) {
+            selectAddress(savedDraft.addressKey);
+        } else {
+            addressKey = null;
+            paintCards(addressCards, () => false);
+        }
+        const f = savedDraft.addressForm;
+        if (f) {
+            field('name').value = f.name ?? '';
+            field('phone').value = f.phone ?? '';
+            if (f.province) field('province').value = f.province;
+            if (f.city) field('city').value = f.city;
+            if (f.district) field('district').value = f.district;
+            field('postcode').value = f.postcode ?? '';
+            textarea.value = f.full ?? '';
+            field('primary').checked = f.primary !== false;
+            updateCounter();
+            setPinTitle(textarea.value.split(',')[0].trim());
+        }
+        field('note').value = savedDraft.note ?? '';
+        if (savedDraft.addressLabel) setLabel(savedDraft.addressLabel);
+        if (savedDraft.pin) movePin(savedDraft.pin.x, savedDraft.pin.y);
+        if (couriers[savedDraft.courierKey]) selectCourier(savedDraft.courierKey);
+    }
+
     q('continue').addEventListener('click', (e) => {
         const name = field('name').value.trim();
         const full = textarea.value.trim();
@@ -1558,37 +1869,8 @@ function initShippingPage() {
             return toast(!name ? 'Nama penerima wajib diisi' : 'Alamat lengkap wajib diisi');
         }
 
-        // Save delivery choices into the checkout draft; the order itself is placed on /pembayaran.
-        const c = couriers[courierKey];
-        const district = field('district').value;
-        const city = field('city').value;
-        const cityShort = city.replace(/^(Kota|Kab\.) /, '');
-        const postcode = field('postcode').value.trim();
-        const street = full.split(',')[0].trim();
-        const digits = field('phone').value.replace(/\D/g, '').replace(/^0+/, '');
-        store.set(CHECKOUT_DRAFT_KEY, {
-            ...draft,
-            fromCart,
-            delivery: {
-                recipient: name,
-                phone: `+62 ${field('phone').value.trim()}`,
-                phoneDisplay: `0${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`.replace(/-+$/, ''),
-                addressLabel: label,
-                addressLine: c.deliver
-                    ? `${street}, ${district}, ${cityShort}, ${field('province').value} ${postcode}`.trim()
-                    : 'Safir Store Dago, Jl. Ir. H. Juanda No. 88, Bandung',
-                successAddress: c.deliver
-                    ? `${street}, ${district}, ${cityShort} ${postcode}`.trim()
-                    : 'Safir Store Dago, Jl. Ir. H. Juanda No. 88, Bandung',
-                courier: c.name,
-                courierKey,
-                fee: c.fee,
-                etaLabel: courierKey === 'express' ? 'Estimasi tiba 28–30 Okt 2026' : c.eta,
-                note: field('note').value.trim(),
-                pin,
-            },
-        });
-
+        // Final shipping data → draft; the order itself is placed on /pembayaran.
+        saveDraft();
         e.currentTarget.disabled = true;
         e.currentTarget.textContent = 'Memproses…';
         window.location.href = pageUrl('pembayaran');
@@ -1621,14 +1903,15 @@ function initPaymentPage() {
     }
 
     // ----- Draft from /keranjang + /pengiriman (fallback: reference order) -----
-    const stored = store.get(CHECKOUT_DRAFT_KEY, null);
+    const stored = checkoutDraft.read();
     const fromStorage = Boolean(stored?.items?.length);
-    const draft = fromStorage ? stored : fallback;
+    const draft = fromStorage ? checkoutDraft.toInternal(stored) : fallback;
     draft.subtotal ??= draft.items.reduce((n, i) => n + i.price * i.qty, 0);
     draft.voucherPct ??= draft.voucher ? VOUCHERS[draft.voucher]?.pct ?? 0 : 0;
     draft.discount ??= Math.round(draft.subtotal * draft.voucherPct);
     draft.gift ??= 0;
-    const delivery = { ...fallback.delivery, ...(draft.delivery ?? {}) };
+    const defined = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+    const delivery = { ...fallback.delivery, ...defined(draft.delivery) };
     const total = draft.subtotal - draft.discount + draft.gift + (delivery.fee ?? 0);
 
     if (fromStorage) {
@@ -1700,6 +1983,8 @@ function initPaymentPage() {
         if (icon) q('method-icon').replaceChildren(icon.cloneNode(true));
         q('guide-title').textContent = `Cara bayar dengan ${choice.va} Virtual Account`;
         q('guide-step').textContent = `2. Bayar melalui ${BANK_APPS[choice.va] ?? `${choice.va} mobile`}, atau ATM ${choice.va} sebelum batas waktu.`;
+        // Remember the choice in the checkout draft (survives a reload, read when the order is placed).
+        if (fromStorage) checkoutDraft.merge({ paymentKey: method, paymentChoice: { ...choice }, paymentMethod: label });
     };
 
     const setOpen = (card, open) => {
@@ -1826,6 +2111,7 @@ function initPaymentPage() {
         clearInterval(timer);
 
         setTimeout(() => {
+            const paidAt = nowWIB();
             const order = buildPlacedOrder(
                 {
                     chosen: draft.items,
@@ -1838,28 +2124,54 @@ function initPaymentPage() {
                 },
                 methodLabel(),
             );
+            order.id = orderStore.newId(paidAt);
             Object.assign(order, {
+                status: 'dikemas',
+                note: 'Pembayaran diterima · pesanan sedang dikemas, dikirim maks. 1×24 jam',
+                discountLabel: draft.voucher ? `Voucher ${draft.voucher}` : 'Diskon',
+                resi: newResi(),
+                createdAt: paidAt.toISOString(),
                 recipient: delivery.recipient,
                 phone: delivery.phone,
                 addressLabel: delivery.addressLabel,
                 address: delivery.successAddress,
+                fullAddress: delivery.addressLine,
                 courier: delivery.courier,
                 courierKey: delivery.courierKey,
                 courierNote: delivery.note,
                 pin: delivery.pin,
+                timeline: [
+                    timelineEntry('Pesanan sedang dikemas', 'Dikemas dengan pouch linen Safir yang bisa dipakai ulang.', paidAt),
+                    timelineEntry('Pembayaran diterima', `${methodLabel()} · ${formatRupiah(total)}`, paidAt),
+                    timelineEntry('Pesanan dibuat', `No. pesanan #${order.id}`, paidAt),
+                ],
             });
-            store.set(LAST_ORDER_KEY, order);
 
-            // Purchased lines leave the cart; the checkout draft is consumed.
+            // New order on top of safir_orders + mark it active for /pesanan-berhasil and /lacak-pesanan.
+            orderStore.add(order);
+            orderStore.setActive(order.id);
+
+            // Purchased lines leave safir_cart (badge updates everywhere); the checkout draft is consumed.
             if (fromStorage && draft.fromCart) {
                 const ids = new Set(draft.items.map((i) => i.id));
                 cart.items = cart.items.filter((i) => !ids.has(i.id));
                 cart.save();
             }
-            store.set(CHECKOUT_DRAFT_KEY, null);
+            checkoutDraft.clear();
             window.location.href = pageUrl('pesanan-berhasil');
         }, 700);
     });
+
+    // Restore the method picked earlier (reload) — or pre-select the category chosen on /keranjang.
+    const CATEGORY_TO_METHOD = { 'Virtual Account': 'va', 'Transfer Bank': 'va', 'E-Wallet': 'ewallet', QRIS: 'qris', 'Kartu Kredit': 'card', 'Cicilan 0%': 'installment' };
+    const savedKey = draft.paymentKey ?? CATEGORY_TO_METHOD[draft.payment];
+    if (fromStorage && savedKey && savedKey !== method && $(`[data-pm="${savedKey}"]`, page)) selectMethod(savedKey);
+    if (fromStorage && draft.paymentChoice) {
+        Object.entries(draft.paymentChoice).forEach(([key, value]) => {
+            $(`[data-pm="${key}"] [data-pm-option="${value}"]`, page)?.click();
+        });
+        if (savedKey && savedKey !== method) selectMethod(savedKey);
+    }
 
     renderMethod();
 }
@@ -1867,106 +2179,171 @@ function initPaymentPage() {
 /* ---------------- /lacak-pesanan page ---------------- */
 const TRACK_REF_ID = 'SFR-261026-0148';
 
+/** "26 Okt 2026" → Date */
+function parseDateLabel(label) {
+    const [d, m, y] = String(label ?? '').split(' ');
+    const month = MONTHS_ID.indexOf(m);
+    return month < 0 ? new Date() : new Date(Number(y), month, Number(d));
+}
+
+const orderTotal = (o) => o.total ?? o.items.reduce((n, i) => n + i.price * i.qty, 0) - (o.discount || 0) + (o.gift || 0) + (o.shipping || 0);
+
+/** History for orders that never stored one (seed orders), newest first — derived from the status. */
+function defaultTimeline(o) {
+    const d0 = parseDateLabel(o.dateLabel);
+    const at = (days, time, title, desc) => ({ date: `${dayMonth(addDays(d0, days))} ${addDays(d0, days).getFullYear()}`, time: `${time} WIB`, title, desc });
+    const created = at(0, '10:21', 'Pesanan dibuat', `No. pesanan #${o.id}`);
+    const paid = at(0, '10:24', 'Pembayaran diterima', `${o.payment} · ${formatRupiah(orderTotal(o))}`);
+    const packed = at(0, '16:40', 'Pesanan dikemas & siap dikirim', 'Dikemas dengan pouch linen Safir yang bisa dipakai ulang.');
+    const departed = at(1, '08:15', 'Paket diberangkatkan dari Gudang Safir Jakarta', 'Menuju hub Bandung via jalur darat.');
+    const transit = at(1, '14:05', 'Paket transit di Hub Bandung (Gedebage)', 'Paket akan diantar oleh kurir besok pagi.');
+    switch (o.status) {
+        case 'belum-bayar':
+            return [at(0, '10:22', 'Menunggu pembayaran', o.note), created];
+        case 'dikemas':
+            return [at(0, '10:30', 'Pesanan sedang dikemas', 'Dikemas dengan pouch linen Safir yang bisa dipakai ulang.'), paid, created];
+        case 'dikirim':
+            return [transit, departed, packed, paid, created];
+        case 'selesai':
+            return [at(3, '11:40', 'Paket diterima', `${o.note}. Terima kasih telah berbelanja di SAFIR.`), at(3, '08:30', 'Paket diantar kurir', 'Kurir Safir Express menuju alamat tujuan.'), transit, departed, packed, paid, created];
+        case 'dibatalkan':
+            return [at(0, '12:00', 'Pesanan dibatalkan', o.note), created];
+        default:
+            return [created];
+    }
+}
+
 function initTrackPage() {
     const page = $('[data-track-page]');
     if (!page) return;
     const q = (name) => $(`[data-tr-${name}]`, page);
 
-    // Which shipment? ?order=<id> → that order if this browser placed it; no param → the last placed order;
-    // anything else (incl. the reference id) → the reference shipment rendered by Blade.
+    // Which order? ?order=<id> → safir_active_order_id → reference #SFR-261026-0148 (all looked up in safir_orders).
     const param = new URLSearchParams(window.location.search).get('order');
-    const last = store.get(LAST_ORDER_KEY, null);
-    const useLast = Boolean(last?.id && last.items?.length && (param ? param === last.id : true));
-    const order = useLast ? last : null;
+    const order = orderStore.get(param) ?? orderStore.get(orderStore.activeId()) ?? orderStore.get(TRACK_REF_ID);
     const id = order?.id ?? TRACK_REF_ID;
-    const digits = id.replace(/\D/g, '').padEnd(12, '0');
-    const resi = order ? `SFX-${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8, 12)}` : q('resi').textContent.trim();
+    if (order) orderStore.setActive(id);
+    const resi = order?.resi ?? `SFX-${id.replace(/\D/g, '').padEnd(12, '0').slice(0, 4)}-${id.replace(/\D/g, '').padEnd(12, '0').slice(4, 8)}-${id.replace(/\D/g, '').padEnd(12, '0').slice(8, 12)}`;
 
-    if (order) {
+    // The reference shipment in its original state is exactly what Blade renders — keep it pixel-identical.
+    const isReference = !order || (id === TRACK_REF_ID && order.status === 'dikirim');
+
+    if (!isReference) {
         const svg = (paths) =>
             `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
         const CHECK = '<path d="M20 6 9 17l-5-5"/>';
         const HOME = '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
+        const status = order.status;
+        const d0 = parseDateLabel(order.dateLabel);
+        const dm = (n) => dayMonth(addDays(d0, n));
+        const longDate = (n) => addDays(d0, n).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
         const pickup = order.courierKey === 'pickup';
 
-        // Header + hero
+        // ----- Header -----
         q('crumb').textContent = `#${id}`;
         q('id').textContent = `#${id}`;
         q('date').textContent = order.dateLabel;
-        q('badge-text').textContent = 'Sedang Dikemas';
-        q('eta').textContent = pickup ? 'Siap diambil besok' : order.arriveRange;
-        q('eta-sub').textContent = pickup
-            ? 'Pesananmu sedang disiapkan dan bisa diambil di Safir Store Dago mulai pukul 10:00.'
-            : 'Pesananmu sedang dikemas di Gudang Safir Jakarta dan akan dikirim maks. 1×24 jam.';
-        q('courier').textContent = order.courier ?? 'Safir Express';
-        q('resi').textContent = resi;
-        q('updated').textContent = order.paidShort;
+        q('badge-text').textContent = { 'belum-bayar': 'Menunggu Pembayaran', dikemas: 'Sedang Dikemas', dikirim: 'Dalam Perjalanan', selesai: 'Pesanan Selesai', dibatalkan: 'Dibatalkan' }[status] ?? 'Diproses';
+        if (status === 'dibatalkan') {
+            const badge = q('badge');
+            badge.classList.remove('bg-[#e4ecf4]', 'text-[#1e3454]');
+            badge.classList.add('bg-neutral-100', 'text-neutral-600');
+            badge.firstElementChild?.classList.replace('bg-[#1e3454]', 'bg-neutral-500');
+        }
 
-        // Stepper: created ✓, paid ✓, packing (current), shipped, arrived
-        const steps = [
-            { time: order.paidShort, state: 'done', icon: CHECK },
-            { time: order.paidShort, state: 'done', icon: CHECK },
-            { time: 'Sedang diproses', state: 'current', icon: ORDER_ICONS.box },
-            { time: order.shipEta, state: 'todo', icon: ORDER_ICONS.truck },
-            { time: order.arriveEta, state: 'todo', icon: HOME },
+        // ----- Hero -----
+        const hero = {
+            'belum-bayar': ['Batas pembayaran', order.note?.replace(/^Bayar sebelum /, '').split(' · ')[0] ?? '—', 'Selesaikan pembayaran agar pesananmu segera kami proses.'],
+            dikemas: ['Estimasi tiba', pickup ? 'Siap diambil besok' : order.arriveRange ?? longDate(2), pickup ? 'Pesananmu sedang disiapkan dan bisa diambil di Safir Store Dago mulai pukul 10:00.' : 'Pesananmu sedang dikemas di Gudang Safir Jakarta dan akan dikirim maks. 1×24 jam.'],
+            dikirim: ['Estimasi tiba', order.arriveRange ?? longDate(2), 'Paketmu sedang dalam perjalanan bersama kurir Safir Express.'],
+            selesai: ['Diterima', (order.note ?? '').replace(/^Pesanan diterima pada /, '') || longDate(3), 'Paket sudah diterima. Terima kasih telah berbelanja di SAFIR.'],
+            dibatalkan: ['Status', 'Pesanan dibatalkan', order.note ?? 'Pesanan ini dibatalkan.'],
+        }[status];
+        if (hero) {
+            q('eta-label').textContent = hero[0];
+            q('eta').textContent = hero[1];
+            q('eta-sub').textContent = hero[2];
+        }
+        q('courier').textContent = order.courier ?? 'Safir Express';
+        q('resi').textContent = status === 'belum-bayar' || status === 'dibatalkan' ? '—' : resi;
+
+        // ----- Stepper (Dibuat · Dibayar · Dikemas · Dikirim · Tiba) -----
+        const reached = { 'belum-bayar': 0, dikemas: 2, dikirim: 3, selesai: 4, dibatalkan: 0 }[status] ?? 0;
+        const created = order.paidShort ?? `${dm(0)}, 10:21`;
+        const times = [
+            created,
+            status === 'belum-bayar' ? 'Menunggu' : status === 'dibatalkan' ? 'Dibatalkan' : order.paidShort ?? `${dm(0)}, 10:24`,
+            reached > 2 ? `${dm(0)}, 16:40` : reached === 2 ? 'Sedang diproses' : '—',
+            reached >= 3 ? `${dm(1)}, 08:15` : order.shipEta ?? `Est. ${dm(1)}`,
+            reached === 4 ? `${dm(3)}` : order.arriveEta ?? `Est. ${dm(2)}`,
         ];
+        const icons = [CHECK, CHECK, ORDER_ICONS.box, ORDER_ICONS.truck, HOME];
         $$('[data-tr-step]', page).forEach((li, i) => {
-            const s = steps[i];
-            li.dataset.state = s.state;
+            const state = i < reached || (status === 'selesai' && i === 4) ? 'done' : i === reached && status !== 'dibatalkan' && status !== 'belum-bayar' ? 'current' : i === 0 ? 'done' : 'todo';
+            li.dataset.state = state;
             const dot = $('[data-tr-dot]', li);
             dot.className = `relative flex h-9 w-9 items-center justify-center rounded-full ${
-                { done: 'bg-white text-[#1e3454]', current: 'bg-white text-[#1e3454] ring-4 ring-white/20', todo: 'border border-white/30 bg-white/15 text-white/70' }[s.state]
+                { done: 'bg-white text-[#1e3454]', current: 'bg-white text-[#1e3454] ring-4 ring-white/20', todo: 'border border-white/30 bg-white/15 text-white/70' }[state]
             }`;
-            dot.innerHTML = svg(s.icon);
+            dot.innerHTML = svg(state === 'done' ? CHECK : icons[i]);
             const line = $('[data-tr-line]', li);
             if (line) {
-                line.classList.toggle('bg-white', s.state === 'done');
-                line.classList.toggle('bg-white/25', s.state !== 'done');
+                line.classList.toggle('bg-white', state === 'done');
+                line.classList.toggle('bg-white/25', state !== 'done');
             }
-            const label = $('[data-tr-step-label]', li);
-            label.classList.toggle('text-white/60', s.state === 'todo');
+            $('[data-tr-step-label]', li).classList.toggle('text-white/60', state === 'todo');
             const time = $('[data-tr-step-time]', li);
-            time.textContent = s.time;
-            time.classList.toggle('text-white/50', s.state === 'todo');
-            time.classList.toggle('text-white/60', s.state !== 'todo');
+            time.textContent = times[i];
+            time.classList.toggle('text-white/50', state === 'todo');
+            time.classList.toggle('text-white/60', state !== 'todo');
         });
 
-        // Map: package still at the warehouse → whole route dashed.
-        q('route-done').setAttribute('hidden', '');
-        q('route-todo').setAttribute('hidden', '');
-        q('route-all').removeAttribute('hidden');
-        q('origin-label').hidden = true;
-        Object.assign(q('truck').style, { left: '14.4%', top: '73%' });
+        // ----- Map -----
+        const routeAll = q('route-all');
         const tip = q('tooltip');
-        tip.classList.remove('-translate-x-[85%]');
-        Object.assign(tip.style, { left: '19%', top: '30%' });
-        q('tooltip-title').textContent = 'Gudang Safir (Jakarta Barat)';
-        q('tooltip-sub').textContent = `Sedang dikemas · ${order.paidShort}`;
+        if (status === 'dikirim') {
+            // same as the reference: travelled to the Bandung hub
+        } else {
+            q('route-done').setAttribute('hidden', '');
+            q('route-todo').setAttribute('hidden', '');
+            routeAll.removeAttribute('hidden');
+            tip.classList.remove('-translate-x-[85%]');
+            if (status === 'selesai') {
+                routeAll.setAttribute('stroke', '#1e3454');
+                routeAll.removeAttribute('stroke-dasharray');
+                Object.assign(q('truck').style, { left: '93%', top: '27%' });
+                tip.classList.add('-translate-x-full');
+                Object.assign(tip.style, { left: '90%', top: '40%' });
+                q('tooltip-title').textContent = 'Tiba di tujuan';
+                q('tooltip-sub').textContent = order.note ?? 'Paket diterima';
+            } else {
+                q('origin-label').hidden = true;
+                Object.assign(q('truck').style, { left: '14.4%', top: '73%' });
+                Object.assign(tip.style, { left: '19%', top: '30%' });
+                q('tooltip-title').textContent = 'Gudang Safir (Jakarta Barat)';
+                q('tooltip-sub').textContent = { 'belum-bayar': 'Menunggu pembayaran', dibatalkan: 'Pesanan dibatalkan', dikemas: `Sedang dikemas · ${created}` }[status] ?? '';
+            }
+        }
 
-        // History (newest first)
-        const dateTime = order.paidShort.split(', ');
-        const time = `${dateTime[1] ?? ''} WIB`;
-        const entries = [
-            { title: 'Pesanan sedang dikemas', desc: 'Dikemas dengan pouch linen Safir yang bisa dipakai ulang.' },
-            { title: 'Pembayaran diterima', desc: `${order.payment} · ${formatRupiah(order.total)}` },
-            { title: 'Pesanan dibuat', desc: `No. pesanan #${id}` },
-        ];
+        // ----- History -----
+        const history = order.timeline ?? defaultTimeline(order);
+        q('updated').textContent = history[0] ? `${history[0].date.replace(/ \d{4}$/, '')}, ${history[0].time.replace(' WIB', '')}` : created;
         q('history').replaceChildren(
-            ...entries.map((e, i) => {
+            ...history.map((e, i) => {
                 const li = h('li', 'relative flex gap-0 pb-6 last:pb-0');
                 const when = h('div', 'w-24 shrink-0 pr-4 text-right');
-                when.append(h('p', 'text-[11px] font-medium text-neutral-900', order.dateLabel), h('p', 'text-[10px] text-neutral-400', time));
+                when.append(h('p', 'text-[11px] font-medium text-neutral-900', e.date), h('p', 'text-[10px] text-neutral-400', e.time));
                 const rail = h('div', 'relative flex w-5 shrink-0 justify-center');
-                if (i < entries.length - 1) rail.appendChild(h('span', 'absolute top-3 bottom-[-1.5rem] w-px bg-neutral-200'));
+                if (i < history.length - 1) rail.appendChild(h('span', 'absolute top-3 bottom-[-1.5rem] w-px bg-neutral-200'));
                 rail.appendChild(h('span', `relative mt-1 h-3 w-3 rounded-full ${i === 0 ? 'bg-[#1e3454] ring-4 ring-[#e4ecf4]' : 'border-2 border-neutral-300 bg-white'}`));
                 const body = h('div', 'min-w-0 flex-1 pl-3');
-                body.append(h('p', `text-sm ${i === 0 ? 'font-medium text-neutral-900' : 'text-neutral-800'}`, e.title), h('p', 'mt-0.5 text-xs text-neutral-500', e.desc));
+                body.append(h('p', `text-sm ${i === 0 ? 'font-medium text-neutral-900' : 'text-neutral-800'}`, e.title), h('p', 'mt-0.5 text-xs text-neutral-500', e.desc ?? ''));
                 li.append(when, rail, body);
                 return li;
             }),
         );
 
-        // Package + address
+        // ----- Package + address -----
         const qty = order.items.reduce((n, i) => n + i.qty, 0);
         q('weight').textContent = `${qty} item · ${(qty * 0.3).toLocaleString('id-ID', { maximumFractionDigits: 1 })} kg`;
         q('items').replaceChildren(
@@ -1983,17 +2360,34 @@ function initTrackPage() {
                 return li;
             }),
         );
-        q('total').textContent = formatRupiah(order.total);
+        q('total').textContent = formatRupiah(orderTotal(order));
 
-        const phoneDigits = (order.phone ?? '').replace(/\D/g, '').replace(/^62/, '');
-        const phone = phoneDigits ? `0${phoneDigits.slice(0, 3)}-${phoneDigits.slice(3, 7)}-${phoneDigits.slice(7)}` : '0812-3456-7890';
-        q('recipient').textContent = `${order.recipient ?? 'Raka Pratama'} · ${phone}`;
-        if (order.address) q('address').textContent = order.address;
+        if (order.recipient || order.phone) {
+            const phoneDigits = (order.phone ?? '').replace(/\D/g, '').replace(/^62/, '');
+            const phone = phoneDigits ? `0${phoneDigits.slice(0, 3)}-${phoneDigits.slice(3, 7)}-${phoneDigits.slice(7)}` : '0812-3456-7890';
+            q('recipient').textContent = `${order.recipient ?? 'Raka Pratama'} · ${phone}`;
+        }
+        if (order.fullAddress || order.address) q('address').textContent = order.fullAddress ?? order.address;
+
+        // ----- Confirm button -----
+        if (status === 'selesai') {
+            const btn = q('confirm');
+            btn.textContent = 'Pesanan Telah Diterima';
+            btn.classList.remove('bg-[#e6e4de]', 'text-neutral-500');
+            btn.classList.add('bg-emerald-50', 'text-emerald-700');
+            q('confirm-hint').textContent = order.note ?? 'Pesanan sudah diterima.';
+        } else if (status === 'dibatalkan') {
+            q('confirm-hint').textContent = 'Pesanan ini dibatalkan.';
+        }
     }
 
     // ----- Copy + share -----
     q('copy-id').addEventListener('click', async () => toast((await copyText(id)) ? 'Nomor pesanan disalin' : `Salin manual: ${id}`));
-    q('copy-resi').addEventListener('click', async () => toast((await copyText(resi)) ? 'Nomor resi disalin' : `Salin manual: ${resi}`));
+    q('copy-resi').addEventListener('click', async () => {
+        const value = q('resi').textContent.trim();
+        if (value === '—') return toast('Nomor resi tersedia setelah pesanan dikirim');
+        toast((await copyText(value)) ? 'Nomor resi disalin' : `Salin manual: ${value}`);
+    });
     q('share').addEventListener('click', async () => {
         const url = `${pageUrl('lacak-pesanan')}?order=${encodeURIComponent(id)}`;
         toast((await copyText(url)) ? 'Tautan pelacakan berhasil disalin' : url);
@@ -2005,8 +2399,9 @@ function initSuccessPage(overlays) {
     const page = $('[data-success-page]');
     if (!page) return;
 
-    let order = store.get(LAST_ORDER_KEY, null);
-    const fromCheckout = Boolean(order?.id && order?.items?.length);
+    // The active order (set by /pembayaran) from safir_orders; fallback: reference order #SFR-261026-0148.
+    let order = orderStore.get(orderStore.activeId());
+    const fromCheckout = Boolean(order?.id && order.items?.length && order.paidAt && order.id !== TRACK_REF_ID);
     if (!fromCheckout) {
         try {
             order = JSON.parse($('[data-success-default]', page).textContent);
@@ -2056,6 +2451,11 @@ function initSuccessPage(overlays) {
         );
     }
 
+    // "Lacak Pesanan →" opens the tracking page for exactly this order.
+    const trackLink = $('[data-os-track-link]', page);
+    if (trackLink) trackLink.href = `${pageUrl('lacak-pesanan')}?order=${encodeURIComponent(order.id)}`;
+    trackLink?.addEventListener('click', () => orderStore.setActive(order.id));
+
     $('[data-os-copy]', page)?.addEventListener('click', async () => {
         const ok = await copyText(order.id);
         toast(ok ? 'Nomor pesanan disalin' : `Salin manual: ${order.id}`);
@@ -2102,38 +2502,9 @@ function initOrdersPage(overlays) {
     const page = $('[data-orders-page]');
     if (!page) return;
 
-    // ----- State: dummy orders + status changes saved in localStorage -----
-    let orders = [];
-    try {
-        orders = JSON.parse($('[data-orders-data]', page).textContent);
-    } catch {
-        orders = [];
-    }
-
-    // The order just placed via /keranjang → /pesanan-berhasil appears at the top as "Dikemas".
-    const placed = store.get(LAST_ORDER_KEY, null);
-    if (placed?.id && placed.items?.length && !orders.some((o) => o.id === placed.id)) {
-        orders.unshift({
-            id: placed.id,
-            date: placed.date,
-            dateLabel: placed.dateLabel,
-            status: 'dikemas',
-            payment: placed.payment,
-            discount: placed.discount,
-            discountLabel: placed.voucher ? `Voucher ${placed.voucher}` : 'Diskon',
-            gift: placed.gift,
-            shipping: placed.shipping,
-            note: 'Pembayaran diterima · pesanan sedang dikemas, dikirim maks. 1×24 jam',
-            items: placed.items,
-        });
-    }
-    const saved = store.get(ORDERS_KEY, {});
-    orders.forEach((o) => saved[o.id] && Object.assign(o, saved[o.id]));
-    const persist = (o) => {
-        const all = store.get(ORDERS_KEY, {});
-        all[o.id] = { status: o.status, note: o.note };
-        store.set(ORDERS_KEY, all);
-    };
+    // ----- State: everything comes from safir_orders (seeded once, new orders prepended by /pembayaran) -----
+    let orders = orderStore.all();
+    const persist = (o) => orderStore.update(o.id, { status: o.status, note: o.note, timeline: o.timeline });
 
     const subtotalOf = (o) => o.items.reduce((n, i) => n + i.price * i.qty, 0);
     const totalOf = (o) => subtotalOf(o) - (o.discount || 0) + (o.gift || 0) + (o.shipping || 0);
@@ -2291,6 +2662,15 @@ function initOrdersPage(overlays) {
 
     // ----- Actions -----
     const setStatus = (o, status, note) => {
+        // Keep the tracking history in sync with the status change.
+        const history = o.timeline ?? defaultTimeline(o);
+        const entries =
+            status === 'dikemas'
+                ? [timelineEntry('Pesanan sedang dikemas', 'Dikemas dengan pouch linen Safir yang bisa dipakai ulang.'), timelineEntry('Pembayaran diterima', `${o.payment} · ${formatRupiah(totalOf(o))}`)]
+                : status === 'dibatalkan'
+                  ? [timelineEntry('Pesanan dibatalkan', 'Dibatalkan oleh pembeli sebelum pembayaran.')]
+                  : [];
+        o.timeline = [...entries, ...history];
         o.status = status;
         o.note = note;
         persist(o);
@@ -2349,37 +2729,10 @@ function initOrdersPage(overlays) {
     };
 
     // Orders that have a full tracking page (/lacak-pesanan) go there; others keep the quick modal.
-    const lastPlaced = store.get(LAST_ORDER_KEY, null);
+    // Every order has a full tracking page: remember it as active and open /lacak-pesanan?order=…
     const trackOrder = (o) => {
-        if (o.id === TRACK_REF_ID || o.id === lastPlaced?.id) {
-            window.location.href = `${pageUrl('lacak-pesanan')}?order=${encodeURIComponent(o.id)}`;
-        } else {
-            openTrack(o);
-        }
-    };
-
-    const openTrack = (o) => {
-        const shipped = o.status === 'dikirim';
-        const steps = [
-            { title: 'Pesanan dibuat', time: `${short(o)}, 10:12 WIB`, state: 'done' },
-            { title: 'Pembayaran dikonfirmasi', time: shipped ? `${short(o)}, 10:15 WIB` : 'Baru saja', state: 'done' },
-            { title: 'Dikemas di gudang Safir, Jakarta', time: shipped ? `${short(o)}, 16:40 WIB` : 'Sedang diproses', state: shipped ? 'done' : 'current' },
-            { title: 'Dalam perjalanan ke Jakarta Selatan', time: shipped ? '27 Okt, 08:05 WIB · Safir Express' : 'Menunggu pickup kurir', state: shipped ? 'current' : 'todo' },
-            { title: 'Tiba di tujuan', time: shipped ? 'Estimasi Rabu, 28 Okt' : 'Estimasi 2–3 hari kerja', state: 'todo' },
-        ];
-        const summary = h('div', 'flex items-center justify-between gap-4 rounded-2xl bg-[#f4f3ef] px-4 py-3 text-sm');
-        const left = h('div');
-        left.append(h('p', 'text-xs text-neutral-500', 'Kurir · No. resi'), h('p', 'mt-0.5 font-medium text-neutral-900', `Safir Express · SFX${o.id.replace(/\D/g, '').slice(-8)}`));
-        const pill = h('span', `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${ORDER_STATUS[o.status].cls}`);
-        pill.innerHTML = svgIcon(ORDER_STATUS[o.status].icon);
-        pill.append(ORDER_STATUS[o.status].label);
-        summary.append(left, pill);
-
-        const ol = renderTrackTimeline(steps);
-
-        const address = infoRow('pin', 'Alamat pengiriman', 'Jl. Senopati No. 21, Jakarta Selatan');
-        address.classList.add('mt-6', 'border-t', 'border-neutral-100', 'pt-5');
-        fillModal('track', o, [summary, ol, address], [closeBtn()]);
+        orderStore.setActive(o.id);
+        window.location.href = `${pageUrl('lacak-pesanan')}?order=${encodeURIComponent(o.id)}`;
     };
 
     const openDetail = (o) => {
@@ -2624,8 +2977,7 @@ function initRecSlider() {
 function initStorageSync() {
     window.addEventListener('storage', (e) => {
         if (e.key === CART_KEY) {
-            const raw = store.get(CART_KEY, []);
-            cart.items = Array.isArray(raw) ? raw.filter((i) => i && i.id && i.qty > 0) : [];
+            cart.items = cart.fromStorage(store.get(CART_KEY, []));
             cart.listeners.forEach((fn) => fn(cart)); // re-render without writing back
         }
         if (e.key === WISHLIST_KEY) document.dispatchEvent(new CustomEvent('wishlist:sync'));
@@ -2859,6 +3211,10 @@ function initToastButtons() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    // State engine bootstrap: seed safir_cart / safir_orders once (and migrate legacy keys) on any page.
+    cart.load();
+    orderStore.all();
+
     const closeMenu = initMobileMenu();
     initNav(closeMenu);
     const overlays = initOverlays(closeMenu);

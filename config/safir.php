@@ -64,4 +64,51 @@ return [
          'price' => 'Rp 399.000', 'compare' => 'Rp 479.000', 'image' => 'products/anti-theft-sling-bag.jpg', 'sizes' => $oneSize],
     ],
 
+    /*
+    | Seed order history for /pesanan-saya. Copied once into localStorage (safir_orders);
+    | new orders from checkout are prepended there. 'image' is relative to public/images.
+    */
+    'orders' => [
+        [
+            'id' => 'SFR-261026-0148', 'date' => '2026-10-26', 'dateLabel' => '26 Okt 2026', 'status' => 'dikirim',
+            'payment' => 'BCA Virtual Account', 'discount' => 249700, 'discountLabel' => 'Voucher SAFIR10', 'shipping' => 0,
+            'note' => 'Dalam perjalanan · estimasi tiba Rabu, 28 Okt via Safir Express',
+            'courier' => 'Safir Express', 'resi' => 'SFX-8821-4470-1912', 'paidAt' => '26 Okt 2026, 10:24 WIB', 'paidShort' => '26 Okt, 10:24',
+            'items' => [
+                ['name' => 'Voyager Parka — Navy', 'color' => 'Navy', 'size' => 'M', 'qty' => 1, 'price' => 1290000, 'image' => 'products/voyager-parka-navy.jpg'],
+                ['name' => 'Trail Cargo Pants — Olive', 'color' => 'Olive', 'size' => 'L', 'qty' => 1, 'price' => 489000, 'image' => 'products/trail-cargo-pants-olive.jpg'],
+                ['name' => 'Merino Travel Tee', 'color' => 'Charcoal', 'size' => 'M', 'qty' => 2, 'price' => 359000, 'image' => 'products/merino-travel-tee.jpg'],
+            ],
+        ],
+        [
+            'id' => 'SFR-261024-0091', 'date' => '2026-10-24', 'dateLabel' => '24 Okt 2026', 'status' => 'belum-bayar',
+            'payment' => 'BNI Virtual Account', 'discount' => 0, 'shipping' => 0,
+            'note' => 'Bayar sebelum 26 Okt, 23:59 WIB · BNI Virtual Account', 'va' => '8808 0812 6102 4009',
+            'items' => [
+                ['name' => 'Bucket Hat — Sand', 'color' => 'Sand', 'size' => 'One Size', 'qty' => 1, 'price' => 189000, 'image' => 'products/bucket-hat-sand.jpg'],
+            ],
+        ],
+        [
+            'id' => 'SFR-261012-0074', 'date' => '2026-10-12', 'dateLabel' => '12 Okt 2026', 'status' => 'selesai',
+            'payment' => 'QRIS', 'discount' => 0, 'shipping' => 0, 'note' => 'Pesanan diterima pada 15 Okt 2026',
+            'items' => [
+                ['name' => 'Linen Overshirt — Sand', 'color' => 'Sand', 'size' => 'L', 'qty' => 1, 'price' => 549000, 'image' => 'products/linen-overshirt-sand.jpg'],
+            ],
+        ],
+        [
+            'id' => 'SFR-260928-0052', 'date' => '2026-09-28', 'dateLabel' => '28 Sep 2026', 'status' => 'selesai',
+            'payment' => 'Kartu Kredit', 'discount' => 0, 'shipping' => 0, 'note' => 'Pesanan diterima pada 1 Okt 2026',
+            'items' => [
+                ['name' => 'Packable Down Jacket', 'color' => 'Black', 'size' => 'M', 'qty' => 1, 'price' => 1490000, 'image' => 'products/packable-down-jacket.jpg'],
+            ],
+        ],
+        [
+            'id' => 'SFR-260915-0031', 'date' => '2026-09-15', 'dateLabel' => '15 Sep 2026', 'status' => 'dibatalkan',
+            'payment' => 'E-Wallet', 'discount' => 0, 'shipping' => 0, 'note' => 'Dibatalkan oleh pembeli',
+            'items' => [
+                ['name' => 'Anti-Theft Sling Bag', 'color' => 'Navy', 'size' => 'One Size', 'qty' => 1, 'price' => 399000, 'image' => 'products/anti-theft-sling-bag.jpg'],
+            ],
+        ],
+    ],
+
 ];
