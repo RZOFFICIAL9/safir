@@ -61,7 +61,11 @@
                 <ul class="space-y-3 text-xs text-neutral-400 md:text-sm">
                     @foreach ($helpLinks as $label)
                         <li>
-                            <button type="button" data-toast="Halaman {{ $label }} segera hadir" class="{{ $linkClass }} text-left">{{ $label }}</button>
+                            @if ($label === 'Lacak Pesanan')
+                                <a href="{{ route('track-order') }}" class="{{ $linkClass }}">{{ $label }}</a>
+                            @else
+                                <button type="button" data-toast="Halaman {{ $label }} segera hadir" class="{{ $linkClass }} text-left">{{ $label }}</button>
+                            @endif
                         </li>
                     @endforeach
                 </ul>
