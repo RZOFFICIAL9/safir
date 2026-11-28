@@ -1558,47 +1558,310 @@ function initShippingPage() {
             return toast(!name ? 'Nama penerima wajib diisi' : 'Alamat lengkap wajib diisi');
         }
 
+        // Save delivery choices into the checkout draft; the order itself is placed on /pembayaran.
         const c = couriers[courierKey];
-        const order = buildPlacedOrder(
-            {
-                chosen: draft.items,
-                subtotal: draft.subtotal,
-                discount: draft.discount,
-                voucher: draft.voucher,
-                gift: draft.gift,
-                shipping: c.fee,
-                total: total(),
-            },
-            draft.payment ?? 'Virtual Account',
-        );
         const district = field('district').value;
         const city = field('city').value;
-        Object.assign(order, {
-            recipient: name,
-            phone: `+62 ${field('phone').value.trim()}`,
-            addressLabel: label,
-            address: c.deliver ? `${full.split(',')[0]}, ${district}, ${city.replace(/^(Kota|Kab\.) /, '')} ${field('postcode').value.trim()}`.trim() : 'Safir Store Dago, Jl. Ir. H. Juanda No. 88, Bandung',
-            courier: c.name,
-            courierKey,
-            courierNote: field('note').value.trim(),
-            pin,
+        const cityShort = city.replace(/^(Kota|Kab\.) /, '');
+        const postcode = field('postcode').value.trim();
+        const street = full.split(',')[0].trim();
+        const digits = field('phone').value.replace(/\D/g, '').replace(/^0+/, '');
+        store.set(CHECKOUT_DRAFT_KEY, {
+            ...draft,
+            fromCart,
+            delivery: {
+                recipient: name,
+                phone: `+62 ${field('phone').value.trim()}`,
+                phoneDisplay: `0${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`.replace(/-+$/, ''),
+                addressLabel: label,
+                addressLine: c.deliver
+                    ? `${street}, ${district}, ${cityShort}, ${field('province').value} ${postcode}`.trim()
+                    : 'Safir Store Dago, Jl. Ir. H. Juanda No. 88, Bandung',
+                successAddress: c.deliver
+                    ? `${street}, ${district}, ${cityShort} ${postcode}`.trim()
+                    : 'Safir Store Dago, Jl. Ir. H. Juanda No. 88, Bandung',
+                courier: c.name,
+                courierKey,
+                fee: c.fee,
+                etaLabel: courierKey === 'express' ? 'Estimasi tiba 28–30 Okt 2026' : c.eta,
+                note: field('note').value.trim(),
+                pin,
+            },
         });
-        store.set(LAST_ORDER_KEY, order);
-
-        // The checked-out lines leave the cart; the draft is consumed.
-        if (fromCart) {
-            const ids = new Set(draft.items.map((i) => i.id));
-            cart.items = cart.items.filter((i) => !ids.has(i.id));
-            cart.save();
-        }
-        store.set(CHECKOUT_DRAFT_KEY, null);
 
         e.currentTarget.disabled = true;
         e.currentTarget.textContent = 'Memproses…';
-        window.location.href = pageUrl('pesanan-berhasil');
+        window.location.href = pageUrl('pembayaran');
     });
 
     renderSummary();
+}
+
+/* ---------------- /pembayaran page ---------------- */
+const PAY_WINDOW_SECONDS = 15 * 60;
+const BANK_APPS = {
+    BCA: 'BCA mobile, KlikBCA',
+    Mandiri: "Livin' by Mandiri",
+    BNI: 'BNI Mobile Banking',
+    BRI: 'BRImo',
+    Permata: 'PermataMobile X',
+    'CIMB Niaga': 'OCTO Mobile',
+};
+
+function initPaymentPage() {
+    const page = $('[data-payment-page]');
+    if (!page) return;
+
+    const q = (name) => $(`[data-pp-${name}]`, page);
+    let fallback = null;
+    try {
+        fallback = JSON.parse(q('default-draft').textContent);
+    } catch {
+        return;
+    }
+
+    // ----- Draft from /keranjang + /pengiriman (fallback: reference order) -----
+    const stored = store.get(CHECKOUT_DRAFT_KEY, null);
+    const fromStorage = Boolean(stored?.items?.length);
+    const draft = fromStorage ? stored : fallback;
+    draft.subtotal ??= draft.items.reduce((n, i) => n + i.price * i.qty, 0);
+    draft.voucherPct ??= draft.voucher ? VOUCHERS[draft.voucher]?.pct ?? 0 : 0;
+    draft.discount ??= Math.round(draft.subtotal * draft.voucherPct);
+    draft.gift ??= 0;
+    const delivery = { ...fallback.delivery, ...(draft.delivery ?? {}) };
+    const total = draft.subtotal - draft.discount + draft.gift + (delivery.fee ?? 0);
+
+    if (fromStorage) {
+        q('recipient').textContent = `${delivery.recipient} · ${delivery.phoneDisplay}`;
+        q('address').textContent = delivery.addressLine;
+        q('courier').textContent = `${delivery.courier} · ${delivery.fee ? formatRupiah(delivery.fee) : 'Gratis'}`;
+        q('eta').textContent = delivery.etaLabel;
+
+        q('qty').textContent = `${draft.items.reduce((n, i) => n + i.qty, 0)} item`;
+        q('items').replaceChildren(
+            ...draft.items.map((i) => {
+                const li = h('li', 'flex items-center gap-3');
+                const wrap = h('span', 'relative shrink-0');
+                const thumb = h('span', 'block h-16 w-14 overflow-hidden rounded-xl bg-[#dcd8cf]');
+                const img = h('img', 'h-full w-full object-cover');
+                img.src = i.image;
+                img.alt = i.name;
+                thumb.appendChild(img);
+                wrap.append(thumb, h('span', 'absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1 text-[10px] font-semibold text-white ring-2 ring-[#f4f3ef]', String(i.qty)));
+                const mid = h('div', 'min-w-0 flex-1');
+                mid.append(h('p', 'truncate text-sm font-medium text-neutral-900', i.name), h('p', 'mt-0.5 text-xs text-neutral-500', `${i.color} · ${i.size}`));
+                li.append(wrap, mid, h('p', 'shrink-0 text-sm font-medium text-neutral-900', formatRupiah(i.price * i.qty)));
+                return li;
+            }),
+        );
+
+        q('voucher-pill').hidden = !draft.voucher;
+        q('voucher-name').textContent = `${draft.voucher} terpasang`;
+        q('voucher-pct').textContent = `-${Math.round(draft.voucherPct * 100)}%`;
+        q('subtotal').textContent = formatRupiah(draft.subtotal);
+        q('discount-row').hidden = !draft.discount;
+        q('discount-label').textContent = `Voucher ${draft.voucher}`;
+        q('discount').textContent = `-${formatRupiah(draft.discount)}`;
+        q('gift-row').hidden = !draft.gift;
+        const shipping = q('shipping');
+        shipping.textContent = delivery.fee ? formatRupiah(delivery.fee) : 'Gratis';
+        shipping.classList.toggle('text-[#1e3454]', !delivery.fee);
+        shipping.classList.toggle('text-neutral-900', Boolean(delivery.fee));
+        q('total').textContent = formatRupiah(total);
+
+        // Instalment amounts follow the real total.
+        $$('[data-pp-tenor-amount]', page).forEach((el) => (el.textContent = `${formatRupiah(Math.ceil(total / Number(el.dataset.ppTenorAmount)))}/bln`));
+        q('installment-sub').textContent = `Mulai ${formatRupiah(Math.ceil(total / 12))}/bulan, tenor 3–12 bulan`;
+    }
+
+    // ----- Method accordion + options -----
+    const cards = $$('[data-pm]', page);
+    const choice = { va: 'BCA', ewallet: 'GoPay', installment: '6' };
+    let method = 'va';
+
+    const cardLast4 = () => $('[data-pp-card="number"]', page).value.replace(/\D/g, '').slice(-4);
+    const methodLabel = () =>
+        ({
+            va: `${choice.va} Virtual Account`,
+            ewallet: choice.ewallet,
+            qris: 'QRIS',
+            card: cardLast4().length === 4 ? `Kartu •••• ${cardLast4()}` : 'Kartu Kredit / Debit',
+            installment: `Cicilan 0% · ${choice.installment} bulan`,
+        })[method];
+
+    const renderMethod = () => {
+        const label = methodLabel();
+        const el = q('method');
+        if (el.textContent !== label) {
+            el.textContent = label;
+            pop(el.parentElement.parentElement, [1.02, 1], 200);
+        }
+        const icon = $(`[data-pm="${method}"] [data-pm-icon] svg`, page);
+        if (icon) q('method-icon').replaceChildren(icon.cloneNode(true));
+        q('guide-title').textContent = `Cara bayar dengan ${choice.va} Virtual Account`;
+        q('guide-step').textContent = `2. Bayar melalui ${BANK_APPS[choice.va] ?? `${choice.va} mobile`}, atau ATM ${choice.va} sebelum batas waktu.`;
+    };
+
+    const setOpen = (card, open) => {
+        $('[data-pm-head]', card).setAttribute('aria-expanded', String(open));
+        $('[data-pm-chevron]', card).classList.toggle('rotate-180', open);
+        const panel = $('[data-pm-panel]', card);
+        panel.classList.toggle('grid-rows-[1fr]', open);
+        panel.classList.toggle('grid-rows-[0fr]', !open);
+    };
+
+    const selectMethod = (key) => {
+        method = key;
+        cards.forEach((card) => {
+            const on = card.dataset.pm === key;
+            card.classList.toggle('border-[1.5px]', on);
+            card.classList.toggle('border-neutral-900', on);
+            card.classList.toggle('border', !on);
+            card.classList.toggle('border-neutral-200/80', !on);
+            card.classList.toggle('hover:border-neutral-400', !on);
+            const head = $('[data-pm-head]', card);
+            head.setAttribute('aria-checked', String(on));
+            const radio = $('[data-pm-radio]', card);
+            radio.classList.toggle('border-neutral-900', on);
+            radio.classList.toggle('border-neutral-300', !on);
+            radio.firstElementChild.classList.toggle('hidden', !on);
+            const icon = $('[data-pm-icon]', card);
+            icon.classList.toggle('bg-[#e4ecf4]', on);
+            icon.classList.toggle('text-[#1e3454]', on);
+            icon.classList.toggle('bg-neutral-100', !on);
+            icon.classList.toggle('text-neutral-700', !on);
+            setOpen(card, on);
+        });
+        renderMethod();
+    };
+
+    cards.forEach((card) => {
+        $('[data-pm-head]', card).addEventListener('click', () => {
+            if (card.dataset.pm === method) {
+                // Clicking the selected method just folds/unfolds its details.
+                setOpen(card, $('[data-pm-head]', card).getAttribute('aria-expanded') !== 'true');
+            } else {
+                selectMethod(card.dataset.pm);
+            }
+        });
+
+        const options = $$('[data-pm-option]', card);
+        const ON = ['border-[1.5px]', 'border-[#1e3454]', 'bg-[#e4ecf4]/60'];
+        const OFF = ['border', 'border-neutral-200', 'bg-white', 'hover:border-neutral-400'];
+        options.forEach((opt) =>
+            opt.addEventListener('click', () => {
+                choice[card.dataset.pm] = opt.dataset.pmOption;
+                options.forEach((o) => {
+                    const on = o === opt;
+                    o.classList.remove(...(on ? OFF : ON));
+                    o.classList.add(...(on ? ON : OFF));
+                    o.setAttribute('aria-checked', String(on));
+                    $('[data-pm-check]', o)?.classList.toggle('hidden', !on);
+                });
+                renderMethod();
+            }),
+        );
+    });
+
+    // Card inputs: light formatting.
+    const cardNumber = $('[data-pp-card="number"]', page);
+    const cardExpiry = $('[data-pp-card="expiry"]', page);
+    const cardCvv = $('[data-pp-card="cvv"]', page);
+    cardNumber.addEventListener('input', () => {
+        cardNumber.value = cardNumber.value.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 ');
+        renderMethod();
+    });
+    cardExpiry.addEventListener('input', () => {
+        const v = cardExpiry.value.replace(/\D/g, '').slice(0, 4);
+        cardExpiry.value = v.length > 2 ? `${v.slice(0, 2)}/${v.slice(2)}` : v;
+    });
+    cardCvv.addEventListener('input', () => (cardCvv.value = cardCvv.value.replace(/\D/g, '').slice(0, 4)));
+
+    // ----- Countdown -----
+    const payBtn = q('pay');
+    const timerEl = q('timer');
+    let remaining = PAY_WINDOW_SECONDS;
+    let expired = false;
+    const tick = () => {
+        const m = Math.floor(remaining / 60);
+        const s = remaining % 60;
+        timerEl.textContent = `${pad2(m)}:${pad2(s)}`;
+        if (remaining <= 0) {
+            clearInterval(timer);
+            expired = true;
+            timerEl.classList.add('text-red-600');
+            payBtn.disabled = true;
+            toast('Waktu pembayaran habis. Silakan ulangi dari halaman pengiriman.');
+            return;
+        }
+        remaining -= 1;
+    };
+    const timer = setInterval(tick, 1000);
+    tick();
+
+    // ----- Terms checkbox gates the button -----
+    const agree = q('agree');
+    const syncPay = () => (payBtn.disabled = expired || !agree.checked);
+    agree.addEventListener('change', () => {
+        syncPay();
+        if (!agree.checked) toast('Setujui Syarat & Ketentuan untuk melanjutkan pembayaran');
+    });
+
+    // ----- Pay → save order → /pesanan-berhasil -----
+    payBtn.addEventListener('click', () => {
+        if (payBtn.disabled) return;
+        if (!agree.checked) return toast('Setujui Syarat & Ketentuan terlebih dahulu');
+        if (method === 'card') {
+            const digits = cardNumber.value.replace(/\D/g, '');
+            if (digits.length < 16 || !/^\d{2}\/\d{2}$/.test(cardExpiry.value) || cardCvv.value.length < 3) {
+                cardNumber.focus();
+                return toast('Lengkapi data kartu (nomor, masa berlaku, CVV)');
+            }
+        }
+
+        payBtn.disabled = true;
+        q('pay-label').textContent = 'Memproses pembayaran...';
+        q('pay-icon').innerHTML =
+            '<svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+        clearInterval(timer);
+
+        setTimeout(() => {
+            const order = buildPlacedOrder(
+                {
+                    chosen: draft.items,
+                    subtotal: draft.subtotal,
+                    discount: draft.discount,
+                    voucher: draft.voucher,
+                    gift: draft.gift,
+                    shipping: delivery.fee ?? 0,
+                    total,
+                },
+                methodLabel(),
+            );
+            Object.assign(order, {
+                recipient: delivery.recipient,
+                phone: delivery.phone,
+                addressLabel: delivery.addressLabel,
+                address: delivery.successAddress,
+                courier: delivery.courier,
+                courierKey: delivery.courierKey,
+                courierNote: delivery.note,
+                pin: delivery.pin,
+            });
+            store.set(LAST_ORDER_KEY, order);
+
+            // Purchased lines leave the cart; the checkout draft is consumed.
+            if (fromStorage && draft.fromCart) {
+                const ids = new Set(draft.items.map((i) => i.id));
+                cart.items = cart.items.filter((i) => !ids.has(i.id));
+                cart.save();
+            }
+            store.set(CHECKOUT_DRAFT_KEY, null);
+            window.location.href = pageUrl('pesanan-berhasil');
+        }, 700);
+    });
+
+    renderMethod();
 }
 
 /* ---------------- /pesanan-berhasil page ---------------- */
@@ -2465,6 +2728,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initOrdersPage(overlays);
     initSuccessPage(overlays);
     initShippingPage();
+    initPaymentPage();
     initStorageSync();
     const openQuickView = initQuickView(overlays);
     initSearch(overlays, openQuickView);

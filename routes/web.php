@@ -7,3 +7,4 @@ Route::view('/keranjang', 'cart')->name('cart');
 Route::view('/pesanan-saya', 'orders')->name('orders');
 Route::view('/pesanan-berhasil', 'order-success')->name('order-success');
 Route::view('/pengiriman', 'shipping')->name('shipping');
+Route::view('/pembayaran', 'payment')->name('payment');
