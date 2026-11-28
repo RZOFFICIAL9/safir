@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Keranjang Belanja — SAFIR')
+@section('title', 'Keranjang — SAFIR')
 
 @section('content')
     @php
@@ -132,7 +132,7 @@
                                 <p data-cp-total class="origin-right text-2xl font-semibold text-neutral-900" aria-live="polite">Rp 0</p>
                             </div>
 
-                            <button type="button" data-cp-checkout class="mt-6 w-full rounded-full bg-neutral-900 py-3.5 text-sm font-medium text-white transition hover:bg-neutral-800 active:scale-[0.99]">
+                            <button type="button" data-cp-checkout class="mt-6 w-full rounded-full bg-neutral-900 py-3.5 text-sm font-medium text-white transition hover:bg-neutral-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-neutral-900">
                                 Lanjut ke Checkout
                             </button>
 
@@ -162,7 +162,7 @@
                 <span class="flex h-20 w-20 items-center justify-center rounded-full bg-white text-neutral-500">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                 </span>
-                <h2 class="mt-6 text-2xl font-normal tracking-tight text-neutral-900 md:text-3xl">Keranjangmu masih kosong</h2>
+                <h2 class="mt-6 text-2xl font-normal tracking-tight text-neutral-900 md:text-3xl">Keranjang belanjamu masih kosong</h2>
                 <p class="mt-2 max-w-sm text-sm leading-relaxed text-neutral-500">Temukan jaket, celana, dan perlengkapan travel yang siap menemani setiap langkahmu.</p>
                 <a href="{{ url('/') }}" class="group mt-8 inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all hover:scale-[1.02]">
                     Mulai Belanja

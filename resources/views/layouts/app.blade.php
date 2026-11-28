@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="description" content="@yield('description', 'SAFIR — pakaian dan perlengkapan travel minimalis untuk kamu yang selalu bergerak.')">
 
-        <title>@yield('title', 'SAFIR — Sejauh Langkahmu')</title>
+        <title>@yield('title', 'SAFIR — Minimalist Travel Apparel')</title>
 
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

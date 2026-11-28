@@ -1186,6 +1186,9 @@ function initCartPage(overlays) {
         const chosen = items.filter(isSelected);
         const count = chosen.reduce((n, i) => n + i.qty, 0);
         el('count').textContent = `${count} item`;
+        const checkoutBtn = el('checkout');
+        checkoutBtn.disabled = count === 0;
+        checkoutBtn.setAttribute('aria-disabled', String(count === 0));
         if (empty) {
             lastTotal = { total: 0, count: 0, chosen: [] };
             return;
@@ -1566,6 +1569,11 @@ const orderStore = {
         return id;
     },
 };
+
+/** Orders still in progress: Belum Bayar + Dikemas + Dikirim. */
+function activeOrderCount() {
+    return orderStore.all().filter((o) => ['belum-bayar', 'dikemas', 'dikirim', 'tiba'].includes(o.status)).length;
+}
 
 /** Resi SFX-XXXX-XXXX-XXXX (random digits). */
 const newResi = () => `SFX-${Array.from({ length: 3 }, () => String(Math.floor(1000 + Math.random() * 9000))).join('-')}`;
@@ -2187,6 +2195,15 @@ function initShippingPage() {
     );
     postcode.addEventListener('input', () => (postcode.value = postcode.value.replace(/\D/g, '').slice(0, 5)));
 
+    // Nomor HP after the +62 prefix: drop a leading 0 (or a typed 62), digits only, grouped 812 3456 7890.
+    const phoneInput = field('phone');
+    const formatPhoneInput = () => {
+        const digits = phoneInput.value.replace(/\D/g, '').replace(/^62(?=8)/, '').replace(/^0+/, '').slice(0, 13);
+        const next = digits.replace(/^(\d{3})(\d{1,4})?(\d*)$/, (m, a, b = '', c = '') => [a, b, c].filter(Boolean).join(' '));
+        if (phoneInput.value !== next) phoneInput.value = next;
+    };
+    phoneInput.addEventListener('input', formatPhoneInput);
+
     // ----- Address form -----
     const textarea = field('full');
     const counter = q('counter');
@@ -2437,6 +2454,7 @@ function initShippingPage() {
             });
             textarea.value = f.full ?? '';
             field('primary').checked = Boolean(f.primary);
+            formatPhoneInput();
             updateCounter();
             setPinTitle(textarea.value.split(',')[0].trim());
         }
@@ -2623,10 +2641,12 @@ function initPaymentPage() {
         shipping.classList.toggle('text-neutral-900', Boolean(delivery.fee));
         q('total').textContent = formatRupiah(total);
 
-        // Instalment amounts follow the real total.
-        $$('[data-pp-tenor-amount]', page).forEach((el) => (el.textContent = `${formatRupiah(Math.ceil(total / Number(el.dataset.ppTenorAmount)))}/bln`));
-        q('installment-sub').textContent = `Mulai ${formatRupiah(Math.ceil(total / 12))}/bulan, tenor 3–12 bulan`;
     }
+
+    // Instalment amounts always follow the real total (draft or reference order).
+    $$('[data-pp-tenor-amount]', page).forEach((el) => (el.textContent = `${formatRupiah(Math.ceil(total / Number(el.dataset.ppTenorAmount)))}/bln`));
+    q('installment-sub').textContent = `Mulai ${formatRupiah(Math.ceil(total / 12))}/bulan, tenor 3–12 bulan`;
+    q('pay-label').textContent = `Bayar Sekarang · ${formatRupiah(total)}`;
 
     // ----- Method accordion + options -----
     const cards = $$('[data-pm]', page);
@@ -2844,8 +2864,10 @@ function initPaymentPage() {
             ],
         });
 
+        order.pointsEarned = memberPoints.earn(total);
         orderStore.add(order);
         orderStore.setActive(order.id);
+        if (order.pointsEarned) flash.set(`+${order.pointsEarned} poin Safir ditambahkan · total ${memberPoints.label()}`);
         if (fromStorage && draft.fromCart) {
             const ids = new Set(draft.items.map((i) => i.id));
             cart.items = cart.items.filter((i) => !ids.has(i.id));
@@ -3202,6 +3224,15 @@ function parseDateLabel(label) {
 
 const orderTotal = (o) => o.total ?? o.items.reduce((n, i) => n + i.price * i.qty, 0) - (o.discount || 0) + (o.gift || 0) + (o.shipping || 0);
 
+/** Shipping weight per item type (kg): outer/jaket 0.5 · celana 0.4 · baju 0.2 · aksesoris 0.15 (tas besar lebih berat). */
+const ITEM_WEIGHTS = { 'Jaket Travel': 0.5, Outer: 0.5, Celana: 0.4, Baju: 0.2, Aksesoris: 0.15 };
+const ITEM_WEIGHT_OVERRIDES = { 'Weekender Duffel 40L': 0.95, 'Anti-Theft Sling Bag': 0.35 };
+function packageWeight(items) {
+    const categories = new Map(catalogProducts().map((el) => [el.dataset.name, el.dataset.category]));
+    const kg = items.reduce((n, i) => n + (ITEM_WEIGHT_OVERRIDES[i.name] ?? ITEM_WEIGHTS[i.category ?? categories.get(i.name)] ?? 0.3) * i.qty, 0);
+    return Math.round(kg * 100) / 100;
+}
+
 /** History for orders that never stored one (seed orders), newest first — derived from the status. */
 function defaultTimeline(o) {
     const d0 = parseDateLabel(o.dateLabel);
@@ -3216,6 +3247,12 @@ function defaultTimeline(o) {
     const packed = at(0, '16:40', 'Pesanan dikemas & siap dikirim', 'Dikemas dengan pouch linen Safir yang bisa dipakai ulang.');
     const departed = at(1, '08:15', 'Paket diberangkatkan dari Gudang Safir Jakarta', 'Menuju hub Bandung via jalur darat.');
     const transit = at(1, '14:05', 'Paket transit di Hub Bandung (Gedebage)', 'Paket akan diantar oleh kurir besok pagi.');
+    if (o.courierKey === 'pickup') {
+        const ready = at(1, '10:00', 'Siap diambil di Safir Store Dago', 'Jl. Ir. H. Juanda No. 88, Bandung · tunjukkan nomor pesanan saat pengambilan.');
+        const prepared = at(0, '16:40', 'Pesanan disiapkan di Safir Store Dago', 'Dikemas dengan pouch linen Safir yang bisa dipakai ulang.');
+        if (o.status === 'dikirim' || o.status === 'tiba') return [ready, prepared, paid, created];
+        if (o.status === 'selesai') return [at(1, '15:20', 'Pesanan diambil di Safir Store Dago', 'Terima kasih telah berbelanja di SAFIR.'), ready, prepared, paid, created];
+    }
     switch (o.status) {
         case 'belum-bayar':
             return [at(0, '10:22', 'Menunggu pembayaran', o.note), created];
@@ -3301,13 +3338,19 @@ function initTrackPage() {
                 pickup ? 'Siap diambil' : 'Estimasi tiba',
                 order.arriveRange ?? longDate(2),
                 pickup
-                    ? 'Pesananmu sedang disiapkan dan bisa diambil di Safir Store Dago mulai pukul 10:00.'
+                    ? 'Siap diambil di Safir Store Dago (Jl. Ir. H. Juanda No. 88) mulai pukul 10:00 · tunjukkan nomor pesanan saat pengambilan.'
                     : ['sameday', 'instant'].includes(order.courierKey)
                       ? `Pesananmu sedang disiapkan di Safir Store Dago dan segera diantar ${order.courier}.`
                       : 'Pesananmu sedang dikemas di Gudang Safir Jakarta dan akan dikirim maks. 1×24 jam.',
             ],
-            dikirim: ['Estimasi tiba', order.arriveRange ?? longDate(2), 'Paketmu sedang dalam perjalanan bersama kurir Safir Express.'],
-            selesai: ['Diterima', (order.note ?? '').replace(/^Pesanan diterima pada /, '') || longDate(3), 'Paket sudah diterima. Terima kasih telah berbelanja di SAFIR.'],
+            dikirim: pickup
+                ? ['Siap diambil', 'Siap diambil di Safir Store Dago', 'Jl. Ir. H. Juanda No. 88, Bandung · buka 10:00–21:00. Tunjukkan nomor pesanan saat pengambilan.']
+                : ['Estimasi tiba', order.arriveRange ?? longDate(2), `Paketmu sedang dalam perjalanan bersama kurir ${order.courier ?? 'Safir Express'}.`],
+            selesai: [
+                pickup ? 'Diambil' : 'Diterima',
+                (order.note ?? '').replace(/^Pesanan diterima pada /, '') || longDate(3),
+                pickup ? 'Pesanan sudah diambil di Safir Store Dago. Terima kasih telah berbelanja di SAFIR.' : 'Paket sudah diterima. Terima kasih telah berbelanja di SAFIR.',
+            ],
             dibatalkan: ['Status', 'Pesanan dibatalkan', order.note ?? 'Pesanan ini dibatalkan.'],
         }[status];
         if (hero) {
@@ -3315,8 +3358,15 @@ function initTrackPage() {
             q('eta').textContent = hero[1];
             q('eta-sub').textContent = hero[2];
         }
-        q('courier').textContent = order.courier ?? 'Safir Express';
-        q('resi').textContent = status === 'belum-bayar' || status === 'dibatalkan' ? '—' : resi;
+        q('courier').textContent = pickup ? 'Ambil di Safir Store Dago' : order.courier ?? 'Safir Express';
+        q('resi').textContent = status === 'belum-bayar' || status === 'dibatalkan' ? '—' : pickup ? `AMB-${id.replace(/\D/g, '').slice(-6)}` : resi;
+        if (pickup) {
+            const label = q('resi').previousSibling;
+            if (label?.nodeType === Node.TEXT_NODE) label.textContent = 'Kode ambil: ';
+            const steps = $$('[data-tr-step-label]', page);
+            if (steps[3]) steps[3].textContent = 'Siap Diambil';
+            if (steps[4]) steps[4].textContent = 'Diambil';
+        }
 
         // ----- Stepper (Dibuat · Dibayar · Dikemas · Dikirim · Tiba) -----
         const reached =
@@ -3383,13 +3433,13 @@ function initTrackPage() {
                 Object.assign(q('truck').style, { left: '93%', top: '27%' });
                 tip.classList.add('-translate-x-full');
                 Object.assign(tip.style, { left: '90%', top: '40%' });
-                q('tooltip-title').textContent = 'Tiba di tujuan';
+                q('tooltip-title').textContent = pickup ? 'Diambil di Safir Store Dago' : 'Tiba di tujuan';
                 q('tooltip-sub').textContent = order.note ?? 'Paket diterima';
             } else {
                 q('origin-label').hidden = true;
                 Object.assign(q('truck').style, { left: '14.4%', top: '73%' });
                 Object.assign(tip.style, { left: '19%', top: '30%' });
-                q('tooltip-title').textContent = 'Gudang Safir (Jakarta Barat)';
+                q('tooltip-title').textContent = pickup ? 'Safir Store Dago (Bandung)' : 'Gudang Safir (Jakarta Barat)';
                 q('tooltip-sub').textContent =
                     {
                         'belum-bayar': 'Menunggu pembayaran',
@@ -3419,7 +3469,6 @@ function initTrackPage() {
 
         // ----- Package + address -----
         const qty = order.items.reduce((n, i) => n + i.qty, 0);
-        q('weight').textContent = `${qty} item · ${(qty * 0.3).toLocaleString('id-ID', { maximumFractionDigits: 1 })} kg`;
         q('items').replaceChildren(
             ...order.items.map((i) => {
                 const li = h('li', 'flex items-center gap-3');
@@ -3453,6 +3502,12 @@ function initTrackPage() {
         } else if (status === 'dibatalkan') {
             q('confirm-hint').textContent = 'Pesanan ini dibatalkan.';
         }
+    }
+
+    // ----- Package weight (per item type) — also for the reference shipment -----
+    if (order) {
+        const qty = order.items.reduce((n, i) => n + i.qty, 0);
+        q('weight').textContent = `${qty} item · ${packageWeight(order.items).toLocaleString('id-ID', { maximumFractionDigits: 2 })} kg`;
     }
 
     // ----- Konfirmasi Pesanan Diterima: only while the parcel is Dikirim / Tiba → status Selesai (persisted) -----
@@ -3838,8 +3893,10 @@ function initOrdersPage(overlays) {
             count.classList.toggle('text-neutral-600', !on);
         });
 
-        // Sidebar "Pesanan Saya" badge = orders waiting for payment.
-        const pending = orders.filter((o) => o.status === 'belum-bayar').length;
+        // Sidebar "Pesanan Saya" badge = active orders (Belum Bayar + Dikemas + Dikirim).
+        const pending = orders.filter((o) => ['belum-bayar', 'dikemas', 'dikirim', 'tiba'].includes(o.status)).length;
+        const pointsEl = $('[data-member-points]');
+        if (pointsEl) pointsEl.textContent = memberPoints.label();
         const pendingEl = $('[data-orders-pending]');
         if (pendingEl) {
             pendingEl.hidden = pending === 0;
@@ -4060,9 +4117,10 @@ function initOrdersPage(overlays) {
                     resi: o.resi ?? newResi(),
                     courier: o.courier ?? 'Safir Express',
                 });
+                o.pointsEarned = memberPoints.earn(totalOf(o));
                 overlays.close();
                 setStatus(o, 'dikemas', `Pembayaran diterima · dikemas & dikirim maks. 1×24 jam · ${eta.arriveEta}`);
-                toast('Pembayaran terverifikasi! Pesanan sedang dikemas.');
+                toast(`Pembayaran terverifikasi! +${o.pointsEarned} poin Safir`);
             }, 1200);
         });
         confirm.classList.add('w-full', 'py-3.5', 'inline-flex', 'items-center', 'justify-center', 'gap-2');
@@ -4531,12 +4589,28 @@ const flash = {
 };
 
 /* ---------------- Customer (signed-in member) ---------------- */
-const CUSTOMER = {
-    name: 'Raka Pratama',
-    email: 'raka.pratama@email.com',
-    phone: '0812-3456-7890',
-    since: 'Maret 2024',
-    points: '1.240',
+const CUSTOMER = { name: 'Raka Pratama', email: 'raka.pratama@email.com', phone: '0812-3456-7890', since: 'Maret 2024' };
+
+/* ---------------- Poin member (safir_member_points) ---------------- */
+const POINTS_KEY = 'safir_member_points';
+const memberPoints = {
+    get() {
+        const n = Number(store.get(POINTS_KEY, null));
+        if (!store.has(POINTS_KEY) || !Number.isFinite(n)) {
+            store.set(POINTS_KEY, 1240);
+            return 1240;
+        }
+        return n;
+    },
+    /** 1 poin per Rp 10.000 dibayar. Returns the points earned. */
+    earn(total) {
+        const earned = Math.max(0, Math.floor(total / 10000));
+        store.set(POINTS_KEY, this.get() + earned);
+        return earned;
+    },
+    label() {
+        return `${this.get().toLocaleString('id-ID')} poin`;
+    },
 };
 const CS_WHATSAPP = '6281200007234';
 const CS_WHATSAPP_DISPLAY = '0812-0000-7234';
@@ -4783,7 +4857,10 @@ function csReply(text, order) {
         return (
             {
                 'belum-bayar': `Pesanan ${id} masih menunggu pembayaran via ${order.payment}. Setelah dibayar, pesanan langsung kami kemas.`,
-                dikemas: `Pesanan ${id} sedang dikemas di gudang kami dan diserahkan ke ${order.courier ?? 'kurir'} maks. 1×24 jam. Estimasi tiba ${eta ?? '2–4 hari'}.`,
+                dikemas:
+                    order.courierKey === 'pickup'
+                        ? `Pesanan ${id} sedang disiapkan dan ${(eta ?? 'siap diambil besok').replace(/^Siap/, 'siap')} di Safir Store Dago. Tunjukkan nomor pesanan saat pengambilan.`
+                        : `Pesanan ${id} sedang dikemas di gudang kami dan diserahkan ke ${order.courier ?? 'kurir'} maks. 1×24 jam. Estimasi tiba ${eta ?? '2–4 hari'}.`,
                 dikirim: `Pesanan ${id} sedang dalam perjalanan bersama ${order.courier ?? 'Safir Express'}${order.resi ? ` (resi ${order.resi})` : ''}. Estimasi tiba ${eta ?? 'dalam 1–2 hari'}.`,
                 selesai: `Pesanan ${id} sudah diterima. Semoga suka ya! Kalau ada kendala ukuran, retur gratis berlaku 14 hari.`,
                 dibatalkan: `Pesanan ${id} sudah dibatalkan. Jika sudah sempat membayar, dana kembali otomatis dalam 3–7 hari kerja.`,
@@ -4995,9 +5072,10 @@ function openAccountPanel(key, trigger) {
             row('Email', CUSTOMER.email),
             row('Nomor HP', CUSTOMER.phone),
             row('Member sejak', CUSTOMER.since),
-            row('Poin Safir', `${CUSTOMER.points} poin`),
+            row('Poin Safir', memberPoints.label()),
+            row('Pesanan aktif', `${activeOrderCount()} pesanan`),
         );
-        const note = h('p', 'mt-4 text-xs leading-relaxed text-neutral-500', 'Untuk mengganti email atau nomor HP, hubungi CS Safir agar kami bisa memverifikasi identitasmu.');
+        const note = h('p', 'mt-4 text-xs leading-relaxed text-neutral-500', 'Dapatkan 1 poin untuk setiap Rp 10.000 belanja. Untuk mengganti email atau nomor HP, hubungi CS Safir agar kami bisa memverifikasi identitasmu.');
         const cs = uiBtn('Hubungi CS', 'solid', () => openCsChat());
         cs.classList.add('flex-1');
         const c = close();
