@@ -98,7 +98,7 @@
             </div>
 
             <div class="mt-7 flex animate-fade-up flex-wrap items-center justify-center gap-3 delay-700">
-                <a href="{{ route('orders') }}" class="group inline-flex items-center gap-2 rounded-full bg-neutral-900 px-6 py-3 text-xs font-medium text-white transition hover:bg-neutral-800 md:text-sm">
+                <a href="{{ route('track-order') }}" data-os-track-link class="group inline-flex items-center gap-2 rounded-full bg-neutral-900 px-6 py-3 text-xs font-medium text-white transition hover:bg-neutral-800 md:text-sm">
                     Lacak Pesanan
                     <span class="transition-transform duration-300 group-hover:translate-x-0.5">{!! $icon('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>') !!}</span>
                 </a>

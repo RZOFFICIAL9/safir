@@ -1864,6 +1864,142 @@ function initPaymentPage() {
     renderMethod();
 }
 
+/* ---------------- /lacak-pesanan page ---------------- */
+const TRACK_REF_ID = 'SFR-261026-0148';
+
+function initTrackPage() {
+    const page = $('[data-track-page]');
+    if (!page) return;
+    const q = (name) => $(`[data-tr-${name}]`, page);
+
+    // Which shipment? ?order=<id> → that order if this browser placed it; no param → the last placed order;
+    // anything else (incl. the reference id) → the reference shipment rendered by Blade.
+    const param = new URLSearchParams(window.location.search).get('order');
+    const last = store.get(LAST_ORDER_KEY, null);
+    const useLast = Boolean(last?.id && last.items?.length && (param ? param === last.id : true));
+    const order = useLast ? last : null;
+    const id = order?.id ?? TRACK_REF_ID;
+    const digits = id.replace(/\D/g, '').padEnd(12, '0');
+    const resi = order ? `SFX-${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8, 12)}` : q('resi').textContent.trim();
+
+    if (order) {
+        const svg = (paths) =>
+            `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+        const CHECK = '<path d="M20 6 9 17l-5-5"/>';
+        const HOME = '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
+        const pickup = order.courierKey === 'pickup';
+
+        // Header + hero
+        q('crumb').textContent = `#${id}`;
+        q('id').textContent = `#${id}`;
+        q('date').textContent = order.dateLabel;
+        q('badge-text').textContent = 'Sedang Dikemas';
+        q('eta').textContent = pickup ? 'Siap diambil besok' : order.arriveRange;
+        q('eta-sub').textContent = pickup
+            ? 'Pesananmu sedang disiapkan dan bisa diambil di Safir Store Dago mulai pukul 10:00.'
+            : 'Pesananmu sedang dikemas di Gudang Safir Jakarta dan akan dikirim maks. 1×24 jam.';
+        q('courier').textContent = order.courier ?? 'Safir Express';
+        q('resi').textContent = resi;
+        q('updated').textContent = order.paidShort;
+
+        // Stepper: created ✓, paid ✓, packing (current), shipped, arrived
+        const steps = [
+            { time: order.paidShort, state: 'done', icon: CHECK },
+            { time: order.paidShort, state: 'done', icon: CHECK },
+            { time: 'Sedang diproses', state: 'current', icon: ORDER_ICONS.box },
+            { time: order.shipEta, state: 'todo', icon: ORDER_ICONS.truck },
+            { time: order.arriveEta, state: 'todo', icon: HOME },
+        ];
+        $$('[data-tr-step]', page).forEach((li, i) => {
+            const s = steps[i];
+            li.dataset.state = s.state;
+            const dot = $('[data-tr-dot]', li);
+            dot.className = `relative flex h-9 w-9 items-center justify-center rounded-full ${
+                { done: 'bg-white text-[#1e3454]', current: 'bg-white text-[#1e3454] ring-4 ring-white/20', todo: 'border border-white/30 bg-white/15 text-white/70' }[s.state]
+            }`;
+            dot.innerHTML = svg(s.icon);
+            const line = $('[data-tr-line]', li);
+            if (line) {
+                line.classList.toggle('bg-white', s.state === 'done');
+                line.classList.toggle('bg-white/25', s.state !== 'done');
+            }
+            const label = $('[data-tr-step-label]', li);
+            label.classList.toggle('text-white/60', s.state === 'todo');
+            const time = $('[data-tr-step-time]', li);
+            time.textContent = s.time;
+            time.classList.toggle('text-white/50', s.state === 'todo');
+            time.classList.toggle('text-white/60', s.state !== 'todo');
+        });
+
+        // Map: package still at the warehouse → whole route dashed.
+        q('route-done').setAttribute('hidden', '');
+        q('route-todo').setAttribute('hidden', '');
+        q('route-all').removeAttribute('hidden');
+        q('origin-label').hidden = true;
+        Object.assign(q('truck').style, { left: '14.4%', top: '73%' });
+        const tip = q('tooltip');
+        tip.classList.remove('-translate-x-[85%]');
+        Object.assign(tip.style, { left: '19%', top: '30%' });
+        q('tooltip-title').textContent = 'Gudang Safir (Jakarta Barat)';
+        q('tooltip-sub').textContent = `Sedang dikemas · ${order.paidShort}`;
+
+        // History (newest first)
+        const dateTime = order.paidShort.split(', ');
+        const time = `${dateTime[1] ?? ''} WIB`;
+        const entries = [
+            { title: 'Pesanan sedang dikemas', desc: 'Dikemas dengan pouch linen Safir yang bisa dipakai ulang.' },
+            { title: 'Pembayaran diterima', desc: `${order.payment} · ${formatRupiah(order.total)}` },
+            { title: 'Pesanan dibuat', desc: `No. pesanan #${id}` },
+        ];
+        q('history').replaceChildren(
+            ...entries.map((e, i) => {
+                const li = h('li', 'relative flex gap-0 pb-6 last:pb-0');
+                const when = h('div', 'w-24 shrink-0 pr-4 text-right');
+                when.append(h('p', 'text-[11px] font-medium text-neutral-900', order.dateLabel), h('p', 'text-[10px] text-neutral-400', time));
+                const rail = h('div', 'relative flex w-5 shrink-0 justify-center');
+                if (i < entries.length - 1) rail.appendChild(h('span', 'absolute top-3 bottom-[-1.5rem] w-px bg-neutral-200'));
+                rail.appendChild(h('span', `relative mt-1 h-3 w-3 rounded-full ${i === 0 ? 'bg-[#1e3454] ring-4 ring-[#e4ecf4]' : 'border-2 border-neutral-300 bg-white'}`));
+                const body = h('div', 'min-w-0 flex-1 pl-3');
+                body.append(h('p', `text-sm ${i === 0 ? 'font-medium text-neutral-900' : 'text-neutral-800'}`, e.title), h('p', 'mt-0.5 text-xs text-neutral-500', e.desc));
+                li.append(when, rail, body);
+                return li;
+            }),
+        );
+
+        // Package + address
+        const qty = order.items.reduce((n, i) => n + i.qty, 0);
+        q('weight').textContent = `${qty} item · ${(qty * 0.3).toLocaleString('id-ID', { maximumFractionDigits: 1 })} kg`;
+        q('items').replaceChildren(
+            ...order.items.map((i) => {
+                const li = h('li', 'flex items-center gap-3');
+                const thumb = h('span', 'h-14 w-12 shrink-0 overflow-hidden rounded-xl bg-[#dcd8cf]');
+                const img = h('img', 'h-full w-full object-cover');
+                img.src = i.image;
+                img.alt = i.name;
+                thumb.appendChild(img);
+                const mid = h('div', 'min-w-0');
+                mid.append(h('p', 'truncate text-sm font-medium text-neutral-900', i.name), h('p', 'mt-0.5 text-xs text-neutral-500', `${i.color} · ${i.size} · ${i.qty}×`));
+                li.append(thumb, mid);
+                return li;
+            }),
+        );
+        q('total').textContent = formatRupiah(order.total);
+
+        const phoneDigits = (order.phone ?? '').replace(/\D/g, '').replace(/^62/, '');
+        const phone = phoneDigits ? `0${phoneDigits.slice(0, 3)}-${phoneDigits.slice(3, 7)}-${phoneDigits.slice(7)}` : '0812-3456-7890';
+        q('recipient').textContent = `${order.recipient ?? 'Raka Pratama'} · ${phone}`;
+        if (order.address) q('address').textContent = order.address;
+    }
+
+    // ----- Copy + share -----
+    q('copy-id').addEventListener('click', async () => toast((await copyText(id)) ? 'Nomor pesanan disalin' : `Salin manual: ${id}`));
+    q('copy-resi').addEventListener('click', async () => toast((await copyText(resi)) ? 'Nomor resi disalin' : `Salin manual: ${resi}`));
+    q('share').addEventListener('click', async () => {
+        const url = `${pageUrl('lacak-pesanan')}?order=${encodeURIComponent(id)}`;
+        toast((await copyText(url)) ? 'Tautan pelacakan berhasil disalin' : url);
+    });
+}
+
 /* ---------------- /pesanan-berhasil page ---------------- */
 function initSuccessPage(overlays) {
     const page = $('[data-success-page]');
@@ -2089,7 +2225,7 @@ function initOrdersPage(overlays) {
         if (o.status === 'belum-bayar') {
             actions.append(btn('Batalkan Pesanan', 'link', () => cancel(o)), btn('Bayar Sekarang', 'solid', () => openPay(o)));
         } else if (o.status === 'dikirim' || o.status === 'dikemas') {
-            actions.append(btn('Lihat Detail', 'outline', () => openDetail(o)), btn('Lacak Pesanan', 'solid', () => openTrack(o)));
+            actions.append(btn('Lihat Detail', 'outline', () => openDetail(o)), btn('Lacak Pesanan', 'solid', () => trackOrder(o)));
         } else {
             actions.append(btn('Lihat Detail', 'outline', () => openDetail(o)), btn('Beli Lagi', 'solid', () => buyAgain(o)));
         }
@@ -2212,6 +2348,16 @@ function initOrdersPage(overlays) {
         return row;
     };
 
+    // Orders that have a full tracking page (/lacak-pesanan) go there; others keep the quick modal.
+    const lastPlaced = store.get(LAST_ORDER_KEY, null);
+    const trackOrder = (o) => {
+        if (o.id === TRACK_REF_ID || o.id === lastPlaced?.id) {
+            window.location.href = `${pageUrl('lacak-pesanan')}?order=${encodeURIComponent(o.id)}`;
+        } else {
+            openTrack(o);
+        }
+    };
+
     const openTrack = (o) => {
         const shipped = o.status === 'dikirim';
         const steps = [
@@ -2278,7 +2424,7 @@ function initOrdersPage(overlays) {
             o.status === 'belum-bayar'
                 ? btn('Bayar Sekarang', 'solid', () => openPay(o))
                 : o.status === 'dikirim' || o.status === 'dikemas'
-                  ? btn('Lacak Pesanan', 'solid', () => openTrack(o))
+                  ? btn('Lacak Pesanan', 'solid', () => trackOrder(o))
                   : btn('Beli Lagi', 'solid', () => {
                         overlays.close();
                         buyAgain(o);
@@ -2729,6 +2875,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initSuccessPage(overlays);
     initShippingPage();
     initPaymentPage();
+    initTrackPage();
     initStorageSync();
     const openQuickView = initQuickView(overlays);
     initSearch(overlays, openQuickView);
