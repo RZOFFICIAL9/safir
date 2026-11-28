@@ -13,12 +13,12 @@
 
         $icon = fn (string $paths, string $class = 'h-[18px] w-[18px]') => '<svg xmlns="http://www.w3.org/2000/svg" class="'.$class.'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$paths.'</svg>';
         $menu = [
-            ['label' => 'Profil Saya', 'icon' => '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'],
+            ['label' => 'Profil Saya', 'key' => 'profil', 'icon' => '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'],
             ['label' => 'Pesanan Saya', 'active' => true, 'icon' => '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/>'],
-            ['label' => 'Wishlist', 'badge' => '12', 'icon' => '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>'],
-            ['label' => 'Alamat Tersimpan', 'icon' => '<path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'],
-            ['label' => 'Voucher Saya', 'badge' => '2', 'icon' => '<path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>'],
-            ['label' => 'Pengaturan', 'icon' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'],
+            ['label' => 'Wishlist', 'key' => 'wishlist', 'badge' => '12', 'icon' => '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>'],
+            ['label' => 'Alamat Tersimpan', 'key' => 'alamat', 'icon' => '<path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'],
+            ['label' => 'Voucher Saya', 'key' => 'voucher', 'badge' => '2', 'icon' => '<path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>'],
+            ['label' => 'Pengaturan', 'key' => 'pengaturan', 'icon' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'],
         ];
         $menuItem = 'flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm transition';
     @endphp
@@ -26,8 +26,7 @@
     <div class="relative">
         <x-header variant="light" active="" />
 
-        {{-- data-today anchors the "N hari terakhir" filter to the dummy data's timeline --}}
-        <main data-orders-page data-today="2026-10-27" class="mx-auto max-w-[1440px] px-5 pt-28 pb-20 md:px-10 md:pt-32">
+        <main data-orders-page class="mx-auto max-w-[1440px] px-5 pt-28 pb-20 md:px-10 md:pt-32">
 
             <nav aria-label="Breadcrumb" class="text-xs text-neutral-400">
                 <a href="{{ url('/') }}" class="transition hover:text-neutral-900">Beranda</a>
@@ -58,7 +57,7 @@
                                     <span data-orders-pending class="flex h-5 w-5 items-center justify-center rounded-full bg-[#1e3454] text-[11px]">1</span>
                                 </a>
                             @else
-                                <button type="button" data-toast="Halaman {{ $item['label'] }} segera hadir" class="{{ $menuItem }} text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900">
+                                <button type="button" data-account-panel="{{ $item['key'] }}" class="{{ $menuItem }} text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900">
                                     <span class="flex items-center gap-3">{!! $icon($item['icon']) !!}{{ $item['label'] }}</span>
                                     @isset($item['badge'])
                                         <span class="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">{{ $item['badge'] }}</span>
@@ -67,7 +66,7 @@
                             @endif
                         @endforeach
                         <div class="my-3 border-t border-neutral-200"></div>
-                        <button type="button" data-toast="Halaman Keluar segera hadir" class="{{ $menuItem }} text-red-600 hover:bg-red-50">
+                        <button type="button" data-account-panel="keluar" class="{{ $menuItem }} text-red-600 hover:bg-red-50">
                             <span class="flex items-center gap-3">{!! $icon('<path d="m10 17-5-5 5-5"/><path d="M5 12h12"/><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/>') !!}Keluar</span>
                         </button>
                     </nav>

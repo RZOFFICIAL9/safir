@@ -36,8 +36,8 @@
         ];
 
         $couriers = [
-            'express' => ['name' => 'Safir Express', 'badge' => 'Rekomendasi', 'sub' => 'Estimasi tiba 28–30 Okt · 2–4 hari kerja', 'fee' => 0, 'strike' => 25000,
-                'eta' => 'Estimasi tiba Rabu–Jumat, 28–30 Okt', 'deliver' => true,
+            'express' => ['name' => 'Safir Express', 'badge' => 'Rekomendasi', 'sub' => 'Estimasi tiba 2–4 hari', 'fee' => 0, 'strike' => 25000,
+                'eta' => 'Estimasi tiba 2–4 hari', 'deliver' => true,
                 'icon' => '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>'],
             'sameday' => ['name' => 'Same Day Bandung', 'sub' => 'Tiba hari ini jika pesan sebelum 14:00', 'fee' => 35000,
                 'eta' => 'Tiba hari ini sebelum 21:00', 'deliver' => true,
@@ -124,23 +124,23 @@
                             {!! $icon('<path d="M12 5v14M5 12h14"/>', 'h-3.5 w-3.5') !!}Tambah Alamat
                         </button>
                     </div>
-                    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2" role="radiogroup" aria-label="Alamat tersimpan">
+                    <div data-sp-address-list class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2" role="radiogroup" aria-label="Alamat tersimpan">
                         @foreach ($addresses as $key => $a)
                             @php $on = $key === 'rumah'; @endphp
                             <div data-sp-address="{{ $key }}" role="radio" tabindex="0" aria-checked="{{ $on ? 'true' : 'false' }}"
                                  class="cursor-pointer rounded-2xl bg-white p-4 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 {{ $on ? 'border-[1.5px] border-neutral-900' : 'border border-neutral-200 hover:border-neutral-400' }}">
-                                <div class="flex items-center gap-3">
+                                <div data-sp-card-head class="flex items-center gap-3">
                                     <span data-sp-radio class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] {{ $on ? 'border-neutral-900' : 'border-neutral-300' }}">
                                         <span class="h-2.5 w-2.5 rounded-full bg-neutral-900 {{ $on ? '' : 'hidden' }}"></span>
                                     </span>
-                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e4ecf4] text-[#1e3454]">{!! $icon($a['icon']) !!}</span>
-                                    <span class="text-sm font-medium text-neutral-900">{{ $a['label'] }}</span>
+                                    <span data-sp-card-icon class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e4ecf4] text-[#1e3454]">{!! $icon($a['icon']) !!}</span>
+                                    <span data-sp-card-label class="text-sm font-medium text-neutral-900">{{ $a['label'] }}</span>
                                     @if ($key === 'rumah')
-                                        <span class="ml-auto rounded-full bg-neutral-900 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-white">UTAMA</span>
+                                        <span data-sp-primary-badge class="ml-auto rounded-full bg-neutral-900 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-white">UTAMA</span>
                                     @endif
                                 </div>
-                                <p class="mt-3 text-xs font-medium text-neutral-900">{{ $a['name'] }} · {{ $a['phoneDisplay'] }}</p>
-                                <p class="mt-1 text-xs leading-relaxed text-neutral-500">{{ $a['summary'] }}</p>
+                                <p data-sp-card-name class="mt-3 text-xs font-medium text-neutral-900">{{ $a['name'] }} · {{ $a['phoneDisplay'] }}</p>
+                                <p data-sp-card-summary class="mt-1 text-xs leading-relaxed text-neutral-500">{{ $a['summary'] }}</p>
                                 <button type="button" data-sp-edit class="mt-3 inline-flex items-center gap-1 text-xs text-neutral-600 transition hover:text-neutral-900">
                                     {!! $icon('<path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>', 'h-3.5 w-3.5') !!}Ubah alamat
                                 </button>
@@ -243,11 +243,11 @@
 
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             {!! $selectWrap('province', ['Jawa Barat', 'DKI Jakarta', 'Banten', 'DI Yogyakarta'], $home['province'], 'Provinsi') !!}
-                            {!! $selectWrap('city', ['Kota Bandung', 'Kab. Bandung', 'Kota Cimahi', 'Jakarta Selatan'], $home['city'], 'Kota / Kabupaten') !!}
+                            {!! $selectWrap('city', ['Kota Bandung', 'Kab. Bandung', 'Kota Cimahi', 'Kota Bekasi', 'Kota Bogor', 'Kota Depok'], $home['city'], 'Kota / Kabupaten') !!}
                         </div>
 
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            {!! $selectWrap('district', ['Coblong', 'Sumur Bandung', 'Sukajadi', 'Cidadap'], $home['district'], 'Kecamatan') !!}
+                            {!! $selectWrap('district', ['Andir', 'Antapani', 'Arcamanik', 'Bandung Wetan', 'Buahbatu', 'Cicendo', 'Cidadap', 'Coblong', 'Lengkong', 'Sukajadi', 'Sumur Bandung'], $home['district'], 'Kecamatan') !!}
                             <label class="block">
                                 <span class="{{ $labelCls }}">Kode pos</span>
                                 <input data-sp-field="postcode" type="text" inputmode="numeric" maxlength="5" autocomplete="postal-code" value="{{ $home['postcode'] }}" class="{{ $field }}">
@@ -292,14 +292,14 @@
                                                 <span class="rounded-full bg-[#e4ecf4] px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[#1e3454] uppercase">{{ $c['badge'] }}</span>
                                             @endisset
                                         </p>
-                                        <p class="mt-0.5 text-xs text-neutral-500">{{ $c['sub'] }}</p>
+                                        <p data-sp-courier-sub class="mt-0.5 text-xs text-neutral-500">{{ $c['sub'] }}</p>
                                     </div>
                                 </div>
                                 <div class="shrink-0 text-right">
                                     @isset($c['strike'])
-                                        <p class="text-[11px] text-neutral-400 line-through">{{ $rp($c['strike']) }}</p>
+                                        <p data-sp-courier-strike class="text-[11px] text-neutral-400 line-through">{{ $rp($c['strike']) }}</p>
                                     @endisset
-                                    <p class="text-sm font-semibold {{ $c['fee'] ? 'text-neutral-900' : 'text-[#1e3454]' }}">{{ $c['fee'] ? $rp($c['fee']) : 'Gratis' }}</p>
+                                    <p data-sp-courier-fee class="text-sm font-semibold {{ $c['fee'] ? 'text-neutral-900' : 'text-[#1e3454]' }}">{{ $c['fee'] ? $rp($c['fee']) : 'Gratis' }}</p>
                                 </div>
                             </div>
                         @endforeach
@@ -371,7 +371,7 @@
 
                     <p class="mt-4 text-center text-[11px] text-neutral-500">
                         Butuh bantuan?
-                        <button type="button" data-toast="CS Safir siap membantu via WhatsApp 0812-0000-7234 (preview)" class="font-semibold text-neutral-900 hover:underline">Hubungi CS Safir</button>
+                        <button type="button" data-cs-chat class="font-semibold text-neutral-900 hover:underline">Hubungi CS Safir</button>
                     </p>
                 </div>
             </aside>
@@ -385,7 +385,7 @@
             <p>&copy; 2026 Safir. Hak cipta dilindungi.</p>
             <div class="flex items-center gap-6">
                 @foreach (['Bantuan', 'Syarat & Ketentuan', 'Kebijakan Privasi'] as $link)
-                    <button type="button" data-toast="Halaman {{ $link }} segera hadir" class="transition hover:text-neutral-900">{{ $link }}</button>
+                    <button type="button" @if ($link === 'Bantuan') data-cs-chat @else data-info="{{ $link === 'Syarat & Ketentuan' ? 'syarat' : 'privasi' }}" @endif class="transition hover:text-neutral-900">{{ $link }}</button>
                 @endforeach
             </div>
         </div>

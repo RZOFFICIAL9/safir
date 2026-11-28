@@ -83,6 +83,7 @@
                                        class="min-w-0 flex-1 bg-transparent text-sm text-neutral-900 uppercase placeholder:text-neutral-400 placeholder:normal-case focus:outline-none">
                                 <button type="submit" class="shrink-0 rounded-full bg-neutral-900 px-5 py-2 text-sm font-medium text-white transition hover:bg-neutral-700 active:scale-[0.98]">Pakai</button>
                             </form>
+                            <p data-cp-voucher-error hidden role="alert" class="mt-2 px-4 text-xs text-red-600"></p>
 
                             <div data-cp-voucher-active hidden class="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-[#dce4ec]/80 px-4 py-3">
                                 <div class="flex items-start gap-3">
@@ -329,65 +330,4 @@
 
     <x-product-quick-view />
 
-    {{-- Checkout Preview Modal (same visual language as the Quick View) --}}
-    @push('overlays')
-        <div data-overlay="checkout" role="dialog" aria-modal="true" aria-labelledby="checkout-title"
-             class="group/ov pointer-events-none invisible fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6 data-[open=true]:pointer-events-auto data-[open=true]:visible">
-            <div data-overlay-backdrop class="absolute inset-0 bg-neutral-950/55 opacity-0 backdrop-blur-sm transition duration-300 group-data-[open=true]/ov:opacity-100"></div>
-            <div class="relative flex max-h-[92svh] w-full max-w-lg translate-y-6 flex-col overflow-hidden rounded-t-[28px] bg-white opacity-0 shadow-2xl transition duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[open=true]/ov:translate-y-0 group-data-[open=true]/ov:opacity-100 sm:rounded-[28px]">
-                <div class="flex items-start justify-between gap-4 border-b border-neutral-100 px-6 pt-6 pb-5 md:px-8">
-                    <div>
-                        <p class="text-[11px] font-medium tracking-[0.08em] text-neutral-400 uppercase">Checkout preview</p>
-                        <h2 id="checkout-title" class="mt-1 text-2xl font-normal tracking-tight text-neutral-900">Konfirmasi Pesanan</h2>
-                    </div>
-                    <button type="button" data-close-overlay class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition hover:bg-neutral-900 hover:text-white" aria-label="Tutup">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-                    </button>
-                </div>
-
-                <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 md:px-8">
-                    <p class="text-xs font-medium tracking-[0.08em] text-neutral-900 uppercase">Produk (<span data-co-count>0</span>)</p>
-                    <ul data-co-items class="mt-3 divide-y divide-neutral-100"></ul>
-
-                    <dl class="mt-5 space-y-4 rounded-2xl bg-[#f4f3ef] p-4 text-sm">
-                        <div class="flex items-start gap-3">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="mt-0.5 h-4 w-4 shrink-0 text-neutral-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
-                            <div>
-                                <dt class="text-xs text-neutral-500">Alamat pengiriman</dt>
-                                <dd class="mt-0.5 text-neutral-900">Jl. Senopati No. 21, Jakarta Selatan</dd>
-                            </div>
-                        </div>
-                        <div class="flex items-start gap-3">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="mt-0.5 h-4 w-4 shrink-0 text-neutral-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>
-                            <div>
-                                <dt class="text-xs text-neutral-500">Metode pembayaran</dt>
-                                <dd data-co-payment class="mt-0.5 text-neutral-900"></dd>
-                            </div>
-                        </div>
-                    </dl>
-                </div>
-
-                <div class="border-t border-neutral-100 px-6 py-5 md:px-8">
-                    <div class="flex items-baseline justify-between gap-4">
-                        <span class="text-sm text-neutral-500">Total bayar</span>
-                        <span data-co-total class="text-2xl font-semibold text-neutral-900">Rp 0</span>
-                    </div>
-                    <button type="button" data-co-confirm class="mt-4 w-full rounded-full bg-neutral-900 py-3.5 text-sm font-medium text-white transition hover:bg-neutral-800 active:scale-[0.99]">
-                        Konfirmasi Pesanan (Preview)
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <template data-co-item-template>
-            <li class="flex items-center gap-3 py-3">
-                <span class="h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-[#dcd8cf]"><img data-co-image src="" alt="" class="h-full w-full object-cover"></span>
-                <div class="min-w-0 flex-1">
-                    <p data-co-name class="truncate text-sm font-medium text-neutral-900"></p>
-                    <p data-co-meta class="mt-0.5 text-xs text-neutral-500"></p>
-                </div>
-                <p data-co-line class="shrink-0 text-sm font-semibold text-neutral-900"></p>
-            </li>
-        </template>
-    @endpush
 @endsection

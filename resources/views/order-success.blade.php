@@ -6,7 +6,7 @@
     @php
         $img = fn (string $file) => asset('images/products/'.$file);
 
-        // Shown when the page is opened directly (no "safir_last_order" in localStorage) — matches the reference.
+        // Shown when the page is opened directly (no active order in safir_orders) — matches the reference.
         $default = [
             'id' => 'SFR-261026-0148',
             'paidAt' => '26 Okt 2026, 10:24 WIB',
@@ -74,7 +74,7 @@
             </div>
             <h1 id="success-title" class="mt-5 animate-fade-up text-3xl font-normal tracking-tight text-neutral-900 delay-200 md:text-5xl">Pembayaran Berhasil!</h1>
             <p class="mx-auto mt-3 max-w-md animate-fade-up text-xs leading-relaxed text-neutral-500 delay-300 md:text-sm">
-                Terima kasih, Raka. Pesananmu sudah kami terima dan sedang disiapkan untuk dikirim. Kami akan mengabarimu setiap ada pembaruan.
+                Terima kasih, <span data-os-name>Raka</span>. Pesananmu sudah kami terima dan sedang disiapkan untuk dikirim. Kami akan mengabarimu setiap ada pembaruan.
             </p>
 
             <div class="mt-7 flex animate-fade-up flex-wrap items-center justify-center gap-3 delay-500">
@@ -215,28 +215,6 @@
         </div>
     </main>
 
-    {{-- Tracking modal (same visual language as /pesanan-saya) --}}
-    @push('overlays')
-        <div data-overlay="success-track" role="dialog" aria-modal="true" aria-labelledby="success-track-title"
-             class="group/ov pointer-events-none invisible fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6 data-[open=true]:pointer-events-auto data-[open=true]:visible">
-            <div data-overlay-backdrop class="absolute inset-0 bg-neutral-950/55 opacity-0 backdrop-blur-sm transition duration-300 group-data-[open=true]/ov:opacity-100"></div>
-            <div class="relative flex max-h-[92svh] w-full max-w-lg translate-y-6 flex-col overflow-hidden rounded-t-[28px] bg-white opacity-0 shadow-2xl transition duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[open=true]/ov:translate-y-0 group-data-[open=true]/ov:opacity-100 sm:rounded-[28px]">
-                <div class="flex items-start justify-between gap-4 border-b border-neutral-100 px-6 pt-6 pb-5 md:px-8">
-                    <div>
-                        <p data-m-eyebrow class="text-[11px] font-medium tracking-[0.08em] text-neutral-400 uppercase"></p>
-                        <h2 id="success-track-title" class="mt-1 text-2xl font-normal tracking-tight text-neutral-900">Lacak Pesanan</h2>
-                    </div>
-                    <button type="button" data-close-overlay class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition hover:bg-neutral-900 hover:text-white" aria-label="Tutup">
-                        {!! $icon('<path d="M18 6 6 18M6 6l12 12"/>', 'h-[18px] w-[18px]') !!}
-                    </button>
-                </div>
-                <div data-m-body class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 md:px-8"></div>
-                <div class="border-t border-neutral-100 px-6 py-5 md:px-8">
-                    <button type="button" data-close-overlay class="w-full rounded-full border border-neutral-200 bg-white px-5 py-2.5 text-sm font-medium text-neutral-900 transition hover:border-neutral-900">Tutup</button>
-                </div>
-            </div>
-        </div>
-    @endpush
 @endsection
 
 {{-- ===== Minimal checkout footer (replaces the site footer) ===== --}}
@@ -246,7 +224,7 @@
             <p>&copy; 2026 Safir. Hak cipta dilindungi.</p>
             <div class="flex items-center gap-6">
                 @foreach (['Bantuan', 'Syarat & Ketentuan', 'Kebijakan Privasi'] as $link)
-                    <button type="button" data-toast="Halaman {{ $link }} segera hadir" class="transition hover:text-neutral-900">{{ $link }}</button>
+                    <button type="button" @if ($link === 'Bantuan') data-cs-chat @else data-info="{{ $link === 'Syarat & Ketentuan' ? 'syarat' : 'privasi' }}" @endif class="transition hover:text-neutral-900">{{ $link }}</button>
                 @endforeach
             </div>
         </div>
