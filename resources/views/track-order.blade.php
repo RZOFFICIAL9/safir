@@ -217,10 +217,10 @@
                         <h2 id="help-title" class="pb-3 text-sm font-medium text-neutral-900">Butuh bantuan?</h2>
                         <div class="divide-y divide-neutral-100">
                             @foreach ([
-                                ['title' => 'Chat dengan CS Safir', 'sub' => 'Respon rata-rata 5 menit', 'toast' => 'Menghubungkan ke CS Safir...', 'icon' => '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'],
-                                ['title' => 'Ajukan Retur / Tukar Ukuran', 'sub' => 'Gratis dalam 14 hari setelah tiba', 'toast' => 'Pengajuan retur tersedia setelah paket tiba', 'icon' => '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>'],
+                                ['title' => 'Chat dengan CS Safir', 'sub' => 'Respon rata-rata 5 menit', 'action' => 'data-cs-chat', 'icon' => '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'],
+                                ['title' => 'Ajukan Retur / Tukar Ukuran', 'sub' => 'Gratis dalam 14 hari setelah tiba', 'action' => 'data-cs-chat="retur"', 'icon' => '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>'],
                             ] as $help)
-                                <button type="button" data-toast="{{ $help['toast'] }}" class="group flex w-full items-center gap-3 py-3 text-left first:pt-1 last:pb-1">
+                                <button type="button" {!! $help['action'] !!} class="group flex w-full items-center gap-3 py-3 text-left first:pt-1 last:pb-1">
                                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-700 transition group-hover:bg-[#e4ecf4] group-hover:text-[#1e3454]">{!! $icon($help['icon']) !!}</span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-xs font-medium text-neutral-900">{{ $help['title'] }}</span>
@@ -234,7 +234,7 @@
 
                     <div>
                         <button type="button" disabled data-tr-confirm class="w-full cursor-not-allowed rounded-full bg-[#e6e4de] py-3.5 text-xs font-medium text-neutral-500 md:text-sm">Konfirmasi Pesanan Diterima</button>
-                        <p data-tr-confirm-hint class="mt-2 text-center text-[11px] text-neutral-400">Tombol aktif setelah paket berstatus "Tiba"</p>
+                        <p data-tr-confirm-hint class="mt-2 text-center text-[11px] text-neutral-400">Aktif saat paket berstatus Dikirim atau Tiba</p>
                     </div>
                 </div>
             </div>

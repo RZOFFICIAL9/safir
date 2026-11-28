@@ -25,6 +25,25 @@
 
         @stack('overlays')
 
+        {{-- Shared sheet (payment verification, CS live chat, help pages, account panels) — filled by app.js --}}
+        <div data-overlay="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"
+             class="group/ov pointer-events-none invisible fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6 data-[open=true]:pointer-events-auto data-[open=true]:visible">
+            <div data-overlay-backdrop class="absolute inset-0 bg-neutral-950/55 opacity-0 backdrop-blur-sm transition duration-300 group-data-[open=true]/ov:opacity-100"></div>
+            <div class="relative flex max-h-[92svh] w-full max-w-lg translate-y-6 flex-col overflow-hidden rounded-t-[28px] bg-white opacity-0 shadow-2xl transition duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[open=true]/ov:translate-y-0 group-data-[open=true]/ov:opacity-100 sm:rounded-[28px]">
+                <div class="flex items-start justify-between gap-4 border-b border-neutral-100 px-6 pt-6 pb-5 md:px-8">
+                    <div class="min-w-0">
+                        <p data-sheet-eyebrow class="text-[11px] font-medium tracking-[0.08em] text-neutral-400 uppercase"></p>
+                        <h2 id="sheet-title" data-sheet-title class="mt-1 text-2xl font-normal tracking-tight text-neutral-900"></h2>
+                    </div>
+                    <button type="button" data-close-overlay class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition hover:bg-neutral-900 hover:text-white" aria-label="Tutup">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <div data-sheet-body class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 md:px-8"></div>
+                <div data-sheet-footer class="border-t border-neutral-100 px-6 py-5 md:px-8"></div>
+            </div>
+        </div>
+
         {{-- Shared catalog for the header's Live Search / Quick View on every page (config/safir.php) --}}
         @php
             $catalogJson = collect(config('safir.products'))->map(fn ($p) => [

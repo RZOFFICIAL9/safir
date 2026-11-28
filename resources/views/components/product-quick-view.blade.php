@@ -1,4 +1,4 @@
-{{-- Quick View modal (dummy). Filled by resources/js/app.js from the clicked product card. --}}
+{{-- Quick View modal. Filled by resources/js/app.js from the clicked product card. --}}
 <div data-overlay="quickview" role="dialog" aria-modal="true" aria-labelledby="qv-name"
      class="group/ov pointer-events-none invisible fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6 data-[open=true]:pointer-events-auto data-[open=true]:visible">
     <div data-overlay-backdrop class="absolute inset-0 bg-neutral-950/55 opacity-0 backdrop-blur-sm transition duration-300 group-data-[open=true]/ov:opacity-100"></div>

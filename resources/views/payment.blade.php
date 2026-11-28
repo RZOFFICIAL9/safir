@@ -21,7 +21,7 @@
                 'recipient' => 'Raka Pratama', 'phone' => '+62 812 3456 7890', 'phoneDisplay' => '0812-3456-7890', 'addressLabel' => 'Rumah',
                 'addressLine' => 'Jl. Dago Asri No. 12, Coblong, Bandung, Jawa Barat 40135',
                 'successAddress' => 'Jl. Dago Asri No. 12, Coblong, Bandung 40135',
-                'courier' => 'Safir Express', 'courierKey' => 'express', 'fee' => 0, 'etaLabel' => 'Estimasi tiba 28–30 Okt 2026', 'note' => '',
+                'courier' => 'Safir Express', 'courierKey' => 'express', 'fee' => 0, 'etaLabel' => 'Estimasi tiba 2–4 hari', 'note' => '',
             ],
         ];
         $d = $defaultDraft['delivery'];
@@ -209,7 +209,7 @@
                                                     </label>
                                                     <label class="block">
                                                         <span class="mb-1.5 block text-xs text-neutral-500">CVV</span>
-                                                        <input data-pp-card="cvv" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4" placeholder="•••" class="{{ $field }} tabular-nums">
+                                                        <input data-pp-card="cvv" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="3" placeholder="•••" class="{{ $field }} tabular-nums">
                                                     </label>
                                                 </div>
                                             @else
@@ -311,7 +311,7 @@
 
                     <p class="mt-4 text-center text-[11px] text-neutral-500">
                         Butuh bantuan?
-                        <button type="button" data-toast="CS Safir siap membantu via WhatsApp 0812-0000-7234 (preview)" class="font-semibold text-neutral-900 hover:underline">Hubungi CS Safir</button>
+                        <button type="button" data-cs-chat class="font-semibold text-neutral-900 hover:underline">Hubungi CS Safir</button>
                     </p>
                 </div>
             </aside>
@@ -325,7 +325,7 @@
             <p>&copy; 2026 Safir. Hak cipta dilindungi.</p>
             <div class="flex items-center gap-6">
                 @foreach (['Bantuan', 'Syarat & Ketentuan', 'Kebijakan Privasi'] as $link)
-                    <button type="button" data-toast="Halaman {{ $link }} segera hadir" class="transition hover:text-neutral-900">{{ $link }}</button>
+                    <button type="button" @if ($link === 'Bantuan') data-cs-chat @else data-info="{{ $link === 'Syarat & Ketentuan' ? 'syarat' : 'privasi' }}" @endif class="transition hover:text-neutral-900">{{ $link }}</button>
                 @endforeach
             </div>
         </div>

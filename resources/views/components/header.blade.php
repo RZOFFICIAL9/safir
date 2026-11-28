@@ -128,7 +128,7 @@
     inside the hero's stacking context (`isolate`) and always sit above every section.
 --}}
 @push('overlays')
-{{-- ============ Overlays (dummy UI) ============ --}}
+{{-- ============ Overlays ============ --}}
 
 {{-- Search --}}
 <div data-overlay="search" role="dialog" aria-modal="true" aria-label="Pencarian"
@@ -144,19 +144,24 @@
             </button>
         </form>
         {{-- Live search results (filled by app.js) --}}
-        <div data-search-results hidden class="mt-3 overflow-hidden rounded-3xl border border-white/20 bg-white/95 shadow-2xl shadow-black/30 backdrop-blur-xl">
+        <div data-search-results hidden class="mt-3 max-h-[60svh] overflow-y-auto overscroll-contain rounded-3xl border border-white/20 bg-white/95 shadow-2xl shadow-black/30 backdrop-blur-xl">
+            <p data-search-count hidden class="px-5 pt-4 text-[11px] font-medium tracking-[0.08em] text-neutral-400 uppercase"></p>
             <ul data-search-list class="p-2" aria-label="Hasil pencarian"></ul>
             <p data-search-empty hidden class="px-6 py-5 text-sm text-neutral-500">Produk tidak ditemukan</p>
         </div>
         <template data-search-item-template>
-            <li>
-                <button type="button" data-sr-button class="flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:outline-none">
+            <li class="flex items-center gap-2 rounded-2xl pr-2 transition hover:bg-neutral-100">
+                <button type="button" data-sr-button class="flex min-w-0 flex-1 items-center gap-4 rounded-2xl px-3 py-2.5 text-left focus-visible:bg-neutral-100 focus-visible:outline-none">
                     <span class="h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-[#dcd8cf]"><img data-sr-image src="" alt="" class="h-full w-full object-cover"></span>
                     <span class="min-w-0 flex-1">
                         <span data-sr-name class="block truncate text-sm font-medium text-neutral-900"></span>
-                        <span data-sr-category class="mt-0.5 block text-[11px] tracking-[0.08em] text-neutral-400 uppercase"></span>
+                        <span data-sr-category class="mt-0.5 block truncate text-[11px] tracking-[0.08em] text-neutral-400 uppercase"></span>
+                        <span data-sr-price class="mt-0.5 block text-xs font-semibold text-neutral-900 sm:hidden"></span>
                     </span>
-                    <span data-sr-price class="shrink-0 text-sm font-semibold text-neutral-900"></span>
+                    <span data-sr-price class="hidden shrink-0 text-sm font-semibold text-neutral-900 sm:inline"></span>
+                </button>
+                <button type="button" data-sr-add class="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-neutral-900 text-xs font-medium text-white transition hover:bg-neutral-700 active:scale-95 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2">
+                    {!! $svg('bag', 'h-3.5 w-3.5') !!}<span class="hidden sm:inline">Tambah ke Keranjang</span>
                 </button>
             </li>
         </template>
@@ -212,7 +217,7 @@
                 <p class="mt-1 text-xs text-neutral-400">Ongkir dihitung saat checkout. Gratis ongkir min. Rp 300rb.</p>
                 <button type="button" data-cart-checkout
                         class="mt-4 w-full rounded-full bg-neutral-900 py-3.5 text-sm font-medium text-white transition hover:bg-neutral-700 active:scale-[0.99]">
-                    Checkout (Preview)
+                    Checkout
                 </button>
                 <a href="{{ route('cart') }}"
                    class="mt-2.5 block w-full rounded-full border border-neutral-200 py-3 text-center text-sm font-medium text-neutral-900 transition hover:border-neutral-900">
@@ -266,14 +271,14 @@
                 {!! $svg('close', 'h-4 w-4') !!}
             </button>
         </div>
-        <form data-dummy-form data-toast="Fitur akun SAFIR segera hadir" class="mt-5 space-y-3">
-            <input data-autofocus type="email" placeholder="Email" class="w-full rounded-full border border-neutral-200 px-5 py-3 text-sm focus:border-neutral-900 focus:outline-none">
-            <input type="password" placeholder="Kata sandi" class="w-full rounded-full border border-neutral-200 px-5 py-3 text-sm focus:border-neutral-900 focus:outline-none">
+        <form data-account-form novalidate class="mt-5 space-y-3">
+            <input data-autofocus name="email" type="email" autocomplete="email" placeholder="Email" class="w-full rounded-full border border-neutral-200 px-5 py-3 text-sm focus:border-neutral-900 focus:outline-none">
+            <input name="password" type="password" autocomplete="current-password" placeholder="Kata sandi" class="w-full rounded-full border border-neutral-200 px-5 py-3 text-sm focus:border-neutral-900 focus:outline-none">
             <button type="submit" class="w-full rounded-full bg-neutral-900 py-3 text-sm font-medium text-white transition hover:bg-neutral-700">Masuk</button>
         </form>
         <p class="mt-4 text-center text-sm text-neutral-500">
             Belum punya akun?
-            <button type="button" data-toast="Pendaftaran akun SAFIR segera dibuka" class="font-medium text-neutral-900 underline-offset-4 hover:underline">Daftar</button>
+            <button type="button" data-account-register class="font-medium text-neutral-900 underline-offset-4 hover:underline">Daftar</button>
         </p>
     </div>
 </div>

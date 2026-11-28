@@ -280,7 +280,7 @@
                     </p>
                 </div>
                 <div data-reveal style="--reveal-delay: 100ms">
-                    <button type="button" data-toast="Halaman cerita brand SAFIR segera hadir"
+                    <button type="button" data-info="tentang"
                             class="group inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]">
                         Tentang Kami
                         <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:rotate-45">
@@ -429,7 +429,7 @@
             <p data-filter-empty hidden class="mt-12 text-center text-sm text-neutral-500">Belum ada produk di kategori ini.</p>
 
             <div data-reveal class="mt-12 flex justify-center md:mt-16">
-                <button type="button" data-toast="Halaman katalog lengkap SAFIR segera hadir"
+                <button type="button" data-open-overlay="search" data-search-all aria-haspopup="dialog"
                         class="group inline-flex items-center gap-4 rounded-full bg-neutral-900 py-2 pr-2 pl-6 text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-black/15 active:scale-[0.98]">
                     Lihat Semua Produk
                     <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-neutral-900 transition-transform duration-300 group-hover:rotate-45">
