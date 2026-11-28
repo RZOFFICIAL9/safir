@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'SAFIR — Sejauh Langkahmu')
+@section('title', 'SAFIR — Minimalist Travel Apparel')
 
 @push('head')
     <link rel="preload" as="image" href="{{ asset('images/hero-safir.jpg') }}">

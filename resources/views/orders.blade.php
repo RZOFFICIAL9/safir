@@ -45,7 +45,7 @@
                         <p class="text-xs text-neutral-500">raka.pratama@email.com</p>
                         <div class="mt-4 flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-xs">
                             <span class="font-medium text-neutral-700">Member Safir</span>
-                            <span class="font-semibold text-[#1e3454]">1.240 poin</span>
+                            <span data-member-points class="font-semibold text-[#1e3454]">1.240 poin</span>
                         </div>
                     </div>
 
