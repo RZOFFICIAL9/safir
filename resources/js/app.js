@@ -1137,43 +1137,29 @@ function initCartPage(overlays) {
         }),
     );
 
-    // ----- Checkout Preview Modal -----
-    const modal = $('[data-overlay="checkout"]');
-    const coTemplate = $('[data-co-item-template]');
-
-    el('checkout').addEventListener('click', () => {
-        const { total, count, chosen } = lastTotal;
+    // ----- Lanjut ke Checkout → /pengiriman (checked items + voucher saved as a draft) -----
+    el('checkout').addEventListener('click', (e) => {
+        const { count, chosen, subtotal, discount, voucher: code, gift } = lastTotal;
         if (!count) return toast('Pilih minimal 1 produk untuk checkout');
-        if (!modal || !coTemplate) return toast('Menuju halaman Checkout (preview)');
-
-        $('[data-co-count]', modal).textContent = count;
-        $('[data-co-items]', modal).replaceChildren(
-            ...chosen.map((item) => {
-                const li = coTemplate.content.firstElementChild.cloneNode(true);
-                const img = $('[data-co-image]', li);
-                img.src = item.image;
-                img.alt = item.name;
-                $('[data-co-name]', li).textContent = item.name;
-                $('[data-co-meta]', li).textContent = `${item.color ?? defaultColor(item.name)} · ${item.size} · ${item.qty}×`;
-                $('[data-co-line]', li).textContent = formatRupiah(item.price * item.qty);
-                return li;
-            }),
-        );
-        $('[data-co-payment]', modal).textContent = payment;
-        $('[data-co-total]', modal).textContent = formatRupiah(total);
-        overlays.open('checkout', el('checkout'));
-    });
-
-    $('[data-co-confirm]', modal ?? document)?.addEventListener('click', (e) => {
-        if (!lastTotal.count) return;
-        // Snapshot the order for /pesanan-berhasil (and /pesanan-saya), then drop only the checked-out items.
-        store.set(LAST_ORDER_KEY, buildPlacedOrder(lastTotal, payment));
-        cart.items = cart.items.filter((i) => !isSelected(i));
-        cart.save();
+        store.set(CHECKOUT_DRAFT_KEY, {
+            items: chosen.map((i) => ({
+                id: i.id,
+                name: i.name,
+                color: i.color ?? defaultColor(i.name),
+                size: i.size,
+                qty: i.qty,
+                price: i.price,
+                image: i.image,
+            })),
+            subtotal,
+            discount,
+            voucher: code || '',
+            voucherPct: code ? VOUCHERS[code].pct : 0,
+            gift,
+            payment,
+        });
         e.currentTarget.disabled = true;
-        e.currentTarget.textContent = 'Memproses pesanan…';
-        const home = $('[data-header] a[data-nav="beranda"]')?.href ?? '/';
-        window.location.href = `${home.replace(/\/?$/, '/')}pesanan-berhasil`;
+        window.location.href = pageUrl('pengiriman');
     });
 
     cart.onChange(render);
@@ -1303,6 +1289,318 @@ function buildPlacedOrder({ chosen, subtotal, discount, voucher, gift, shipping,
     };
 }
 
+/* ---------------- Checkout flow helpers ---------------- */
+const CHECKOUT_DRAFT_KEY = 'safir_checkout_draft';
+
+/** Absolute URL for an app path, based on the SAFIR wordmark link (works with any base URL). */
+function pageUrl(path) {
+    const home = $('a[aria-label="SAFIR — Beranda"]')?.href ?? '/';
+    return `${home.replace(/\/?$/, '/')}${path}`;
+}
+
+/* ---------------- /pengiriman page ---------------- */
+function initShippingPage() {
+    const page = $('[data-shipping-page]');
+    if (!page) return;
+
+    const json = (sel) => {
+        try {
+            return JSON.parse($(sel, page).textContent);
+        } catch {
+            return null;
+        }
+    };
+    const addresses = json('[data-sp-addresses]') ?? {};
+    const couriers = json('[data-sp-couriers]') ?? {};
+    const q = (name) => $(`[data-sp-${name}]`, page);
+    const field = (name) => $(`[data-sp-field="${name}"]`, page);
+
+    // ----- Draft from /keranjang (fallback: reference order) -----
+    const stored = store.get(CHECKOUT_DRAFT_KEY, null);
+    const fromCart = Boolean(stored?.items?.length);
+    const draft = fromCart ? stored : json('[data-sp-default-draft]');
+    draft.subtotal ??= draft.items.reduce((n, i) => n + i.price * i.qty, 0);
+    draft.voucherPct ??= draft.voucher ? VOUCHERS[draft.voucher]?.pct ?? 0 : 0;
+    draft.discount ??= Math.round(draft.subtotal * draft.voucherPct);
+    draft.gift ??= 0;
+
+    if (fromCart) {
+        q('qty').textContent = `${draft.items.reduce((n, i) => n + i.qty, 0)} item`;
+        q('items').replaceChildren(
+            ...draft.items.map((i) => {
+                const li = h('li', 'flex items-center gap-3');
+                const wrap = h('span', 'relative shrink-0');
+                const thumb = h('span', 'block h-16 w-14 overflow-hidden rounded-xl bg-[#dcd8cf]');
+                const img = h('img', 'h-full w-full object-cover');
+                img.src = i.image;
+                img.alt = i.name;
+                thumb.appendChild(img);
+                wrap.append(thumb, h('span', 'absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-neutral-900 px-1 text-[10px] font-semibold text-white ring-2 ring-[#f4f3ef]', String(i.qty)));
+                const mid = h('div', 'min-w-0 flex-1');
+                mid.append(h('p', 'truncate text-sm font-medium text-neutral-900', i.name), h('p', 'mt-0.5 text-xs text-neutral-500', `${i.color} · ${i.size}`));
+                li.append(wrap, mid, h('p', 'shrink-0 text-sm font-medium text-neutral-900', formatRupiah(i.price * i.qty)));
+                return li;
+            }),
+        );
+    }
+
+    q('voucher-pill').hidden = !draft.voucher;
+    q('voucher-name').textContent = `${draft.voucher} terpasang`;
+    q('voucher-pct').textContent = `-${Math.round(draft.voucherPct * 100)}%`;
+    q('subtotal').textContent = formatRupiah(draft.subtotal);
+    q('discount-row').hidden = !draft.discount;
+    q('discount-label').textContent = `Voucher ${draft.voucher}`;
+    q('discount').textContent = `-${formatRupiah(draft.discount)}`;
+    q('gift-row').hidden = !draft.gift;
+
+    // ----- State -----
+    let addressKey = 'rumah';
+    let label = 'Rumah';
+    let courierKey = 'express';
+    let pin = { x: addresses.rumah?.pin?.[0] ?? 56, y: addresses.rumah?.pin?.[1] ?? 56 };
+    let zoom = 1;
+
+    const fee = () => couriers[courierKey]?.fee ?? 0;
+    const total = () => draft.subtotal - draft.discount + draft.gift + fee();
+
+    const courierSvg = (paths) =>
+        `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
+    const renderSummary = () => {
+        const c = couriers[courierKey];
+        const shipping = q('shipping');
+        shipping.textContent = c.fee ? formatRupiah(c.fee) : 'Gratis';
+        shipping.classList.toggle('text-[#1e3454]', !c.fee);
+        shipping.classList.toggle('text-neutral-900', Boolean(c.fee));
+
+        const totalEl = q('total');
+        const text = formatRupiah(total());
+        if (totalEl.textContent !== text) {
+            totalEl.textContent = text;
+            pop(totalEl);
+        }
+
+        q('courier-icon').innerHTML = courierSvg(c.icon);
+        q('courier-title').textContent = c.deliver ? `${c.name} ke ${label}` : c.name;
+        q('courier-eta').textContent = c.eta;
+    };
+
+    // ----- Radio-card helper (addresses + couriers) -----
+    const ON = ['border-[1.5px]', 'border-neutral-900'];
+    const OFF = ['border', 'border-neutral-200', 'hover:border-neutral-400'];
+    const paintCards = (cards, isOn) =>
+        cards.forEach((card) => {
+            const on = isOn(card);
+            card.classList.remove(...(on ? OFF : ON));
+            card.classList.add(...(on ? ON : OFF));
+            card.setAttribute('aria-checked', String(on));
+            const radio = $('[data-sp-radio]', card);
+            radio.classList.toggle('border-neutral-900', on);
+            radio.classList.toggle('border-neutral-300', !on);
+            radio.firstElementChild.classList.toggle('hidden', !on);
+        });
+
+    // ----- Map -----
+    const map = q('map');
+    const layer = q('map-layer');
+    const pinEl = q('pin');
+    const pinTitle = q('pin-title');
+    const movePin = (x, y) => {
+        pin = { x, y };
+        pinEl.style.left = `${x}%`;
+        pinEl.style.top = `${y}%`;
+        layer.style.transformOrigin = `${x}% ${y}%`;
+    };
+    const setPinTitle = (text) => (pinTitle.textContent = text || 'Titik pengiriman');
+
+    map.addEventListener('click', (e) => {
+        if (e.target.closest('button, form, input')) return;
+        const r = map.getBoundingClientRect();
+        const x = Math.min(92, Math.max(8, ((e.clientX - r.left) / r.width) * 100));
+        const y = Math.min(96, Math.max(30, ((e.clientY - r.top) / r.height) * 100));
+        movePin(x, y);
+        toast('Titik lokasi diperbarui');
+    });
+
+    $$('[data-sp-zoom]', page).forEach((btn) =>
+        btn.addEventListener('click', () => {
+            zoom = Math.min(2.5, Math.max(1, zoom + (btn.dataset.spZoom === 'in' ? 0.25 : -0.25)));
+            layer.style.transformOrigin = `${pin.x}% ${pin.y}%`;
+            layer.style.transform = `scale(${zoom})`;
+        }),
+    );
+
+    q('locate').addEventListener('click', () => {
+        const a = addresses[addressKey] ?? addresses.rumah;
+        movePin(a.pin[0], a.pin[1]);
+        zoom = 1;
+        layer.style.transform = 'scale(1)';
+        setPinTitle(a.street);
+        toast('Lokasi saat ini berhasil ditemukan');
+    });
+
+    q('map-search').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = $('input', e.currentTarget);
+        const query = input.value.trim();
+        if (!query) return;
+        // Deterministic dummy "geocoding": hash the query to a spot on the map.
+        let hash = 0;
+        for (const ch of query) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+        movePin(20 + (hash % 60), 40 + ((hash >> 8) % 50));
+        setPinTitle(query);
+        input.blur();
+        toast(`Lokasi "${query}" ditandai di peta`);
+    });
+
+    // ----- Address form -----
+    const textarea = field('full');
+    const counter = q('counter');
+    const updateCounter = () => (counter.textContent = `${textarea.value.length}/200`);
+    textarea.addEventListener('input', () => {
+        updateCounter();
+        setPinTitle(textarea.value.split(',')[0].trim());
+    });
+
+    const labels = $$('[data-sp-label]', page);
+    const LABEL_ON = ['border-neutral-900', 'bg-neutral-900', 'text-white'];
+    const LABEL_OFF = ['border-neutral-200', 'bg-white', 'text-neutral-700', 'hover:border-neutral-400'];
+    const setLabel = (value) => {
+        label = value;
+        labels.forEach((b) => {
+            const on = b.dataset.spLabel === value;
+            b.classList.remove(...(on ? LABEL_OFF : LABEL_ON));
+            b.classList.add(...(on ? LABEL_ON : LABEL_OFF));
+            b.setAttribute('aria-checked', String(on));
+        });
+        renderSummary();
+    };
+    labels.forEach((b) => b.addEventListener('click', () => setLabel(b.dataset.spLabel)));
+
+    const addressCards = $$('[data-sp-address]', page);
+    const selectAddress = (key) => {
+        const a = addresses[key];
+        if (!a) return;
+        addressKey = key;
+        paintCards(addressCards, (c) => c.dataset.spAddress === key);
+        field('name').value = a.name;
+        field('phone').value = a.phone;
+        field('province').value = a.province;
+        field('city').value = a.city;
+        field('district').value = a.district;
+        field('postcode').value = a.postcode;
+        textarea.value = a.full;
+        updateCounter();
+        movePin(a.pin[0], a.pin[1]);
+        setPinTitle(a.street);
+        setLabel(a.label);
+    };
+
+    addressCards.forEach((card) => {
+        card.addEventListener('click', () => card.dataset.spAddress !== addressKey && selectAddress(card.dataset.spAddress));
+        card.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            selectAddress(card.dataset.spAddress);
+        });
+        $('[data-sp-edit]', card).addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (card.dataset.spAddress !== addressKey) selectAddress(card.dataset.spAddress);
+            textarea.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+            setTimeout(() => textarea.focus({ preventScroll: true }), 350);
+        });
+    });
+
+    q('new').addEventListener('click', () => {
+        addressKey = null;
+        paintCards(addressCards, () => false);
+        ['name', 'phone', 'postcode', 'note'].forEach((n) => (field(n).value = ''));
+        textarea.value = '';
+        updateCounter();
+        setPinTitle('Alamat baru');
+        setLabel('Lainnya');
+        const form = q('form');
+        form.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        setTimeout(() => field('name').focus({ preventScroll: true }), 350);
+    });
+
+    // ----- Couriers -----
+    const courierCards = $$('[data-sp-courier]', page);
+    const selectCourier = (key) => {
+        courierKey = key;
+        paintCards(courierCards, (c) => c.dataset.spCourier === key);
+        renderSummary();
+    };
+    courierCards.forEach((card) => {
+        card.addEventListener('click', () => selectCourier(card.dataset.spCourier));
+        card.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            selectCourier(card.dataset.spCourier);
+        });
+    });
+
+    // ----- Continue → save the full order → /pesanan-berhasil (later: /pembayaran) -----
+    const flagInvalid = (el) => {
+        el.classList.add('border-red-400', 'ring-2', 'ring-red-100');
+        el.addEventListener('input', () => el.classList.remove('border-red-400', 'ring-2', 'ring-red-100'), { once: true });
+    };
+
+    q('continue').addEventListener('click', (e) => {
+        const name = field('name').value.trim();
+        const full = textarea.value.trim();
+        if (!name || !full) {
+            if (!name) flagInvalid(field('name'));
+            if (!full) flagInvalid(textarea);
+            const first = !name ? field('name') : textarea;
+            first.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+            setTimeout(() => first.focus({ preventScroll: true }), 350);
+            return toast(!name ? 'Nama penerima wajib diisi' : 'Alamat lengkap wajib diisi');
+        }
+
+        const c = couriers[courierKey];
+        const order = buildPlacedOrder(
+            {
+                chosen: draft.items,
+                subtotal: draft.subtotal,
+                discount: draft.discount,
+                voucher: draft.voucher,
+                gift: draft.gift,
+                shipping: c.fee,
+                total: total(),
+            },
+            draft.payment ?? 'Virtual Account',
+        );
+        const district = field('district').value;
+        const city = field('city').value;
+        Object.assign(order, {
+            recipient: name,
+            phone: `+62 ${field('phone').value.trim()}`,
+            addressLabel: label,
+            address: c.deliver ? `${full.split(',')[0]}, ${district}, ${city.replace(/^(Kota|Kab\.) /, '')} ${field('postcode').value.trim()}`.trim() : 'Safir Store Dago, Jl. Ir. H. Juanda No. 88, Bandung',
+            courier: c.name,
+            courierKey,
+            courierNote: field('note').value.trim(),
+            pin,
+        });
+        store.set(LAST_ORDER_KEY, order);
+
+        // The checked-out lines leave the cart; the draft is consumed.
+        if (fromCart) {
+            const ids = new Set(draft.items.map((i) => i.id));
+            cart.items = cart.items.filter((i) => !ids.has(i.id));
+            cart.save();
+        }
+        store.set(CHECKOUT_DRAFT_KEY, null);
+
+        e.currentTarget.disabled = true;
+        e.currentTarget.textContent = 'Memproses…';
+        window.location.href = pageUrl('pesanan-berhasil');
+    });
+
+    renderSummary();
+}
+
 /* ---------------- /pesanan-berhasil page ---------------- */
 function initSuccessPage(overlays) {
     const page = $('[data-success-page]');
@@ -1338,6 +1636,10 @@ function initSuccessPage(overlays) {
         set('[data-os-discount]', `-${formatRupiah(order.discount)}`);
         $('[data-os-gift-row]', page).hidden = !order.gift;
         set('[data-os-shipping]', order.shipping ? formatRupiah(order.shipping) : 'Gratis');
+        // Set by /pengiriman (older snapshots keep the reference values).
+        if (order.courier) set('[data-os-courier]', order.courier);
+        if (order.recipient) set('[data-os-recipient]', order.recipient);
+        if (order.address) set('[data-os-address]', order.address);
 
         $('[data-os-items]', page).replaceChildren(
             ...order.items.map((i) => {
@@ -2162,6 +2464,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initRecSlider();
     initOrdersPage(overlays);
     initSuccessPage(overlays);
+    initShippingPage();
     initStorageSync();
     const openQuickView = initQuickView(overlays);
     initSearch(overlays, openQuickView);
