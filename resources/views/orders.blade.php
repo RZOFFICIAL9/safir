@@ -60,7 +60,7 @@
                                 <button type="button" data-account-panel="{{ $item['key'] }}" class="{{ $menuItem }} text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900">
                                     <span class="flex items-center gap-3">{!! $icon($item['icon']) !!}{{ $item['label'] }}</span>
                                     @isset($item['badge'])
-                                        <span class="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">{{ $item['badge'] }}</span>
+                                        <span @if ($item['key'] === 'wishlist') data-wishlist-count @endif class="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">{{ $item['badge'] }}</span>
                                     @endisset
                                 </button>
                             @endif

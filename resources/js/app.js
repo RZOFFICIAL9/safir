@@ -1121,7 +1121,12 @@ function initCartPage(overlays) {
         img.src = item.image;
         img.alt = item.name;
         q('category').textContent = item.category || '';
-        q('name').textContent = item.name;
+        const nameLink = h('a', 'underline-offset-4 transition hover:underline', item.name);
+        nameLink.href = productUrl(item.name);
+        q('name').replaceChildren(nameLink);
+        img.classList.add('cursor-pointer');
+        img.title = `Lihat detail ${item.name}`;
+        img.addEventListener('click', () => (window.location.href = productUrl(item.name)));
         q('price').textContent = formatRupiah(item.price);
         const compare = item.compare ?? item.price;
         q('compare').textContent = compare > item.price ? formatRupiah(compare) : '';
@@ -3242,7 +3247,7 @@ const ITEM_WEIGHTS = { 'Jaket Travel': 0.5, Outer: 0.5, Celana: 0.4, Baju: 0.2, 
 const ITEM_WEIGHT_OVERRIDES = { 'Weekender Duffel 40L': 0.95, 'Anti-Theft Sling Bag': 0.35 };
 function packageWeight(items) {
     const categories = new Map(catalogProducts().map((el) => [el.dataset.name, el.dataset.category]));
-    const kg = items.reduce((n, i) => n + (ITEM_WEIGHT_OVERRIDES[i.name] ?? ITEM_WEIGHTS[i.category ?? categories.get(i.name)] ?? 0.3) * i.qty, 0);
+    const kg = items.reduce((n, i) => n + (catalogByName(i.name)?.weight ?? ITEM_WEIGHT_OVERRIDES[i.name] ?? ITEM_WEIGHTS[i.category ?? categories.get(i.name)] ?? 0.3) * i.qty, 0);
     return Math.round(kg * 100) / 100;
 }
 
@@ -4162,6 +4167,18 @@ function initOrdersPage(overlays) {
 }
 
 /* ---------------- Product links (cards on the homepage → /produk/{slug}) ---------------- */
+function initWishlistCounter() {
+    const paint = () =>
+        $$('[data-wishlist-count]').forEach((el) => {
+            const n = wishlist.all().size;
+            el.textContent = n;
+            el.hidden = n === 0;
+        });
+    paint();
+    document.addEventListener('wishlist:change', paint);
+    document.addEventListener('wishlist:sync', paint);
+}
+
 function initProductLinks() {
     $$('[data-product-link]').forEach((el) =>
         el.addEventListener('click', (e) => {
@@ -4170,6 +4187,213 @@ function initProductLinks() {
         }),
     );
 }
+
+/* ---------------- Product catalog (/produk/{slug}) ---------------- */
+/**
+ * Front-end product catalog — the single source the product page renders from (name, price, colours, sizes,
+ * stock per size, weight, description, specs, gallery). Image paths are relative to /images.
+ * Slugs not listed here fall back to the server-rendered data (config/safir.php).
+ */
+const SWATCH = { Navy: '#1e3454', Hitam: '#171717', Olive: '#556147', Sand: '#c9bea9', Charcoal: '#3f3f46', Stone: '#a8a29e', Khaki: '#b5a27f', Putih: '#f5f5f4' };
+const APPAREL_DETAIL_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+const EDITORIAL = ['features/packing-flatlay.jpg', 'features/komunitas-airport.jpg', 'hero-safir.jpg'];
+
+const PRODUCT_CATALOG = {
+    'voyager-parka-navy': {
+        name: 'Voyager Parka — Navy',
+        category: 'Jaket Travel',
+        price: 1290000,
+        compare: 1490000,
+        colors: ['Navy', 'Hitam', 'Olive', 'Sand'],
+        sizes: APPAREL_DETAIL_SIZES,
+        stock: { S: 6, M: 4, L: 9, XL: 2, XXL: 0 },
+        weight: 0.48,
+        description:
+            'Voyager Parka dirancang untuk perjalanan panjang lintas cuaca. Lapisan luar nylon ripstop dengan rating tahan air 10.000 mm, jahitan di-seal, dan hood yang bisa disimpan di kerah. Enam saku tersembunyi menjaga paspor, ponsel, dan dompet tetap aman.',
+        specs: {
+            'Bahan luar': 'Nylon ripstop 40D + DWR',
+            'Lapisan dalam': 'Mesh polyester breathable',
+            'Fitur utama': 'Hood adjustable, 6 saku, ventilasi ketiak',
+            Berat: '480 gram (ukuran M)',
+            Fit: 'Regular fit, panjang sedang',
+            Asal: 'Dirancang di Jakarta, Indonesia',
+        },
+        gallery: [
+            'products/voyager-parka-navy.jpg',
+            'hero-safir.jpg',
+            'features/signature-voyager-jacket.jpg',
+            'features/komunitas-airport.jpg',
+            'features/packing-flatlay.jpg',
+            'testimonials/raka-pratama.jpg',
+            'categories/outer.jpg',
+        ],
+    },
+    'trail-cargo-pants-olive': {
+        name: 'Trail Cargo Pants — Olive',
+        category: 'Celana',
+        price: 489000,
+        compare: 589000,
+        colors: ['Olive', 'Hitam', 'Khaki'],
+        sizes: APPAREL_DETAIL_SIZES,
+        stock: { S: 5, M: 8, L: 3, XL: 6, XXL: 2 },
+        weight: 0.42,
+        description:
+            'Trail Cargo Pants memakai nylon-spandex 4-way stretch yang cepat kering, dengan pinggang elastis dan enam saku — dua di antaranya ber-resleting untuk paspor dan ponsel. Nyaman dipakai hiking pagi hari lalu lanjut makan malam di kota.',
+        specs: {
+            'Bahan luar': 'Nylon-spandex 4-way stretch',
+            'Lapisan dalam': 'Kantong mesh',
+            'Fitur utama': 'Pinggang elastis, 6 saku, 2 saku resleting',
+            Berat: '420 gram (ukuran M)',
+            Fit: 'Tapered fit',
+            Asal: 'Dirancang di Jakarta, Indonesia',
+        },
+        gallery: [
+            'products/trail-cargo-pants-olive.jpg',
+            'categories/celana.jpg',
+            'features/packing-flatlay.jpg',
+            'features/komunitas-airport.jpg',
+            'hero-safir.jpg',
+            'products/convertible-hiking-pants.jpg',
+            'testimonials/raka-pratama.jpg',
+        ],
+    },
+    'merino-travel-tee': {
+        name: 'Merino Travel Tee',
+        category: 'Baju',
+        price: 359000,
+        compare: 429000,
+        colors: ['Charcoal', 'Navy', 'Putih', 'Olive'],
+        sizes: APPAREL_DETAIL_SIZES,
+        stock: { S: 10, M: 7, L: 4, XL: 5, XXL: 1 },
+        weight: 0.16,
+        description:
+            'Kaos merino wool 150 gsm yang lembut, anti bau, dan tetap segar dipakai berhari-hari. Cepat kering setelah dicuci di wastafel hotel — satu kaos cukup untuk long weekend.',
+        specs: {
+            'Bahan luar': 'Merino wool 150 gsm',
+            'Lapisan dalam': 'Tanpa lapisan',
+            'Fitur utama': 'Jahitan flatlock, label cetak tanpa gatal',
+            Berat: '160 gram (ukuran M)',
+            Fit: 'Regular fit',
+            Asal: 'Dirancang di Jakarta, Indonesia',
+        },
+        gallery: ['products/merino-travel-tee.jpg', 'categories/baju.jpg', ...EDITORIAL, 'testimonials/raka-pratama.jpg', 'features/signature-voyager-jacket.jpg'],
+    },
+    'anti-theft-sling-bag': {
+        name: 'Anti-Theft Sling Bag',
+        category: 'Aksesoris',
+        price: 399000,
+        compare: 479000,
+        colors: ['Navy', 'Hitam'],
+        sizes: ['One Size'],
+        stock: { 'One Size': 7 },
+        weight: 0.35,
+        description:
+            'Tas selempang dengan ritsleting tersembunyi di sisi punggung, bahan polyester 600D anti sobek, dan kantong RFID untuk kartu. Muat tablet 8 inci, paspor, dan power bank.',
+        specs: {
+            'Bahan luar': 'Polyester 600D anti sobek',
+            'Lapisan dalam': 'Nylon 210D + kantong RFID',
+            'Fitur utama': 'Ritsleting tersembunyi, strap reversible',
+            Berat: '350 gram',
+            Fit: 'One size · 30 × 18 × 8 cm',
+            Asal: 'Dirancang di Jakarta, Indonesia',
+        },
+        gallery: [
+            'products/anti-theft-sling-bag.jpg',
+            'features/komunitas-airport.jpg',
+            'features/packing-flatlay.jpg',
+            'hero-safir.jpg',
+            'products/weekender-duffel-40l.jpg',
+            'testimonials/raka-pratama.jpg',
+        ],
+    },
+    'bucket-hat-sand': {
+        name: 'Bucket Hat — Sand',
+        category: 'Aksesoris',
+        price: 189000,
+        compare: 229000,
+        colors: ['Sand', 'Olive', 'Hitam'],
+        sizes: ['One Size'],
+        stock: { 'One Size': 3 },
+        weight: 0.09,
+        description: 'Topi bucket nylon ripstop dengan perlindungan UV 50+, tali dagu yang bisa dilepas, dan brim 7 cm. Bisa dilipat masuk saku tanpa kehilangan bentuk.',
+        specs: {
+            'Bahan luar': 'Nylon ripstop UPF 50+',
+            'Lapisan dalam': 'Sweatband katun',
+            'Fitur utama': 'Tali dagu lepas-pasang, packable',
+            Berat: '90 gram',
+            Fit: 'One size · lingkar 58 cm',
+            Asal: 'Dirancang di Jakarta, Indonesia',
+        },
+        gallery: ['products/bucket-hat-sand.jpg', 'features/packing-flatlay.jpg', 'hero-safir.jpg', 'features/komunitas-airport.jpg', 'testimonials/raka-pratama.jpg'],
+    },
+    'linen-overshirt-sand': {
+        name: 'Linen Overshirt — Sand',
+        category: 'Outer',
+        price: 549000,
+        compare: 649000,
+        colors: ['Sand', 'Putih', 'Olive'],
+        sizes: APPAREL_DETAIL_SIZES,
+        stock: { S: 4, M: 6, L: 5, XL: 3, XXL: 0 },
+        weight: 0.39,
+        description:
+            'Overshirt linen-cotton yang breathable untuk cuaca tropis. Dipakai terbuka sebagai outer ringan atau dikancingkan sebagai kemeja — makin lembut setiap kali dicuci.',
+        specs: {
+            'Bahan luar': 'Linen-cotton blend 55/45',
+            'Lapisan dalam': 'Tanpa lapisan',
+            'Fitur utama': 'Kancing tanduk, 4 saku',
+            Berat: '390 gram (ukuran M)',
+            Fit: 'Relaxed fit',
+            Asal: 'Dirancang di Jakarta, Indonesia',
+        },
+        gallery: [
+            'products/linen-overshirt-sand.jpg',
+            'categories/outer.jpg',
+            'features/packing-flatlay.jpg',
+            'features/komunitas-airport.jpg',
+            'hero-safir.jpg',
+            'categories/baju.jpg',
+            'testimonials/raka-pratama.jpg',
+        ],
+    },
+    'packable-down-jacket': {
+        name: 'Packable Down Jacket',
+        category: 'Jaket Travel',
+        price: 1490000,
+        compare: 1790000,
+        colors: ['Hitam', 'Navy', 'Olive'],
+        sizes: APPAREL_DETAIL_SIZES,
+        stock: { S: 3, M: 5, L: 5, XL: 2, XXL: 1 },
+        weight: 0.34,
+        description:
+            'Jaket bulu angsa 700 fill power yang hangat sampai suhu 0°C, namun bisa dilipat ke dalam sakunya sendiri. Teman wajib untuk musim dingin di Jepang, Korea, atau Eropa.',
+        specs: {
+            'Bahan luar': 'Nylon 20D + DWR',
+            'Lapisan dalam': 'Bulu angsa 700 fill power',
+            'Fitur utama': 'Packable ke saku, ritsleting YKK',
+            Berat: '340 gram (ukuran M)',
+            Fit: 'Regular fit',
+            Asal: 'Dirancang di Jakarta, Indonesia',
+        },
+        gallery: [
+            'products/packable-down-jacket.jpg',
+            'features/komunitas-airport.jpg',
+            'hero-safir.jpg',
+            'features/signature-voyager-jacket.jpg',
+            'features/packing-flatlay.jpg',
+            'categories/outer.jpg',
+        ],
+    },
+};
+
+/** Same rule as Laravel's Str::slug for our ASCII names: "Voyager Parka — Navy" → "voyager-parka-navy". */
+const slugify = (name) =>
+    String(name ?? '')
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+const productUrl = (name) => pageUrl(`produk/${slugify(name)}`);
+const catalogByName = (name) => PRODUCT_CATALOG[slugify(name)] ?? null;
 
 /* ---------------- /produk/{slug} page ---------------- */
 const REVIEWS_KEY = 'safir_reviews';
@@ -4185,98 +4409,275 @@ function initProductPage(overlays) {
     }
     const q = (name) => $(`[data-pd-${name}]`, page);
 
+    // ----- Product data: front-end catalog for this {slug} (server JSON as fallback) -----
+    const imgBase = `${String(data.image).split('/images/')[0]}/images/`;
+    const entry = PRODUCT_CATALOG[data.slug];
+    if (entry) {
+        Object.assign(data, {
+            name: entry.name,
+            category: entry.category,
+            price: entry.price,
+            compare: entry.compare,
+            image: imgBase + entry.gallery[0],
+            gallery: entry.gallery.map((p) => imgBase + p),
+            colors: entry.colors.map((name) => ({ name, hex: SWATCH[name] ?? '#a3a3a3' })),
+            sizes: entry.sizes,
+            defaultSize: entry.sizes.includes('M') ? 'M' : entry.sizes[0],
+            stock: entry.stock,
+            weight: entry.weight,
+            description: entry.description,
+            specs: entry.specs,
+        });
+    }
+    data.stock ??= Object.fromEntries(data.sizes.map((s) => [s, 10]));
+
+    // ----- Render the product info from the data (breadcrumb, title, price, options, specs) -----
+    const MAX_PER_ORDER = 10;
+    const save = Math.max(0, data.compare - data.price);
+    document.title = `${data.name} — SAFIR`;
+    q('crumb-name').textContent = data.name;
+    q('crumb-cat').textContent = data.category;
+    q('crumb-cat').href = `${pageUrl('')}?filter=${slugify(data.category)}`;
+    q('category').textContent = data.category;
+    q('name').textContent = data.name;
+    q('price').textContent = formatRupiah(data.price);
+    q('compare').textContent = formatRupiah(data.compare);
+    q('compare').hidden = !save;
+    q('save').textContent = `Hemat ${formatRupiah(save)}`;
+    q('save').hidden = !save;
+    q('installment').textContent = `atau cicilan 0% mulai ${formatRupiah(Math.ceil(data.price / 12))}/bulan dengan Kartu Kredit tertentu`;
+    if (data.description) q('desc').replaceChildren(h('p', '', data.description));
+    if (data.specs) {
+        q('specs').replaceChildren(
+            ...Object.entries(data.specs).map(([k, v]) => {
+                const row = h('div', 'flex justify-between gap-6 py-3');
+                row.append(h('dt', 'text-neutral-500', k), h('dd', 'text-right font-medium text-neutral-900', v));
+                return row;
+            }),
+        );
+    }
+
+    const colorsWrap = q('colors');
+    colorsWrap.replaceChildren(
+        ...data.colors.map((c, i) => {
+            const b = h('button', `h-8 w-8 rounded-full ring-offset-2 transition ${i === 0 ? 'ring-[1.5px] ring-neutral-900' : 'ring-1 ring-neutral-200 hover:ring-neutral-400'}`);
+            b.type = 'button';
+            b.dataset.pdColor = c.name;
+            b.setAttribute('role', 'radio');
+            b.setAttribute('aria-checked', String(i === 0));
+            b.setAttribute('aria-label', c.name);
+            b.style.backgroundColor = c.hex;
+            return b;
+        }),
+    );
+    q('color-name').textContent = data.colors[0]?.name ?? '';
+
+    const sizesWrap = q('sizes');
+    sizesWrap.classList.toggle('grid-cols-5', data.sizes.length > 1);
+    sizesWrap.classList.toggle('grid-cols-2', data.sizes.length === 1);
+    sizesWrap.replaceChildren(
+        ...data.sizes.map((s) => {
+            const out = !data.stock[s];
+            const b = h(
+                'button',
+                'h-11 rounded-xl border text-xs font-medium transition md:text-sm disabled:cursor-not-allowed disabled:border-neutral-100 disabled:text-neutral-300 disabled:line-through',
+            );
+            b.type = 'button';
+            b.dataset.pdSize = s;
+            b.setAttribute('role', 'radio');
+            b.textContent = s;
+            b.disabled = out;
+            if (out) b.title = `Ukuran ${s} sedang habis`;
+            return b;
+        }),
+    );
+    q('size-note').textContent = data.sizes.length > 1 ? 'Model tinggi 180 cm, berat 72 kg menggunakan ukuran M' : 'Satu ukuran — dimensi lengkap ada di Panduan Ukuran';
+
     // ----- State -----
     let color = data.colors[0]?.name ?? defaultColor(data.name);
-    let size = data.defaultSize;
+    let size = data.stock[data.defaultSize] ? data.defaultSize : (data.sizes.find((s) => data.stock[s]) ?? data.defaultSize);
     let qty = 1;
     let photo = 0;
-    const MAX_QTY = 10;
 
-    // ----- Gallery + lightbox -----
+    // ----- Gallery (thumbs, +N, dots) + lightbox -----
     const main = q('main');
-    const thumbs = $$('[data-pd-thumb]', page);
-    const dots = $$('[data-pd-dot]', page);
+    const thumbsWrap = q('thumbs');
+    const THUMB = 'aspect-square w-[calc((100%-3rem)/5)] overflow-hidden rounded-2xl border-[1.5px] bg-[#e9e6e0] transition sm:w-full';
+    const VISIBLE = 4;
+    thumbsWrap.replaceChildren(
+        ...data.gallery.slice(0, VISIBLE).map((src, i) => {
+            const b = h('button', THUMB);
+            b.type = 'button';
+            b.dataset.pdThumb = String(i);
+            b.setAttribute('role', 'tab');
+            b.setAttribute('aria-label', `Foto ${i + 1}`);
+            const img = h('img', 'h-full w-full object-cover');
+            img.src = src;
+            img.alt = '';
+            img.loading = 'lazy';
+            b.appendChild(img);
+            return b;
+        }),
+    );
+    let moreBtn = null;
+    if (data.gallery.length > VISIBLE) {
+        moreBtn = h(
+            'button',
+            'flex aspect-square w-[calc((100%-3rem)/5)] items-center justify-center rounded-2xl border-[1.5px] bg-[#f4f3ef] text-xs font-medium text-neutral-600 transition hover:bg-[#ebe9e3] sm:w-full',
+            `+${data.gallery.length - VISIBLE}`,
+        );
+        moreBtn.type = 'button';
+        moreBtn.dataset.pdMore = '';
+        moreBtn.setAttribute('aria-label', `Lihat ${data.gallery.length - VISIBLE} foto lainnya`);
+        thumbsWrap.appendChild(moreBtn);
+    }
+    const dotsWrap = q('dots');
+    dotsWrap.replaceChildren(
+        ...data.gallery.map((_, i) => {
+            const d = h('button', 'h-1.5 rounded-full transition-all duration-300');
+            d.type = 'button';
+            d.dataset.pdDot = String(i);
+            d.setAttribute('aria-label', `Foto ${i + 1}`);
+            return d;
+        }),
+    );
+
     const zoom = $('[data-overlay="pd-zoom"]');
     const zoomImg = zoom ? $('[data-pd-zoom-img]', zoom) : null;
     const zoomCount = zoom ? $('[data-pd-zoom-count]', zoom) : null;
-    const showPhoto = (i) => {
+    const showPhoto = (i, { instant = false } = {}) => {
         photo = (i + data.gallery.length) % data.gallery.length;
-        if (main.getAttribute('src') !== data.gallery[photo]) {
-            main.style.opacity = '0';
-            setTimeout(() => {
-                main.src = data.gallery[photo];
-                main.style.opacity = '1';
-            }, 150);
+        const src = data.gallery[photo];
+        if (main.getAttribute('src') !== src) {
+            if (instant || prefersReducedMotion()) main.src = src;
+            else {
+                main.style.opacity = '0';
+                setTimeout(() => {
+                    main.src = src;
+                    main.style.opacity = '1';
+                }, 150);
+            }
         }
-        thumbs.forEach((t) => {
+        main.alt = `${data.name} — foto ${photo + 1}`;
+        $$('[data-pd-thumb]', thumbsWrap).forEach((t) => {
             const on = Number(t.dataset.pdThumb) === photo;
             t.setAttribute('aria-selected', String(on));
             t.classList.toggle('border-neutral-900', on);
             t.classList.toggle('border-transparent', !on);
             t.classList.toggle('opacity-75', !on);
+            t.classList.toggle('hover:opacity-100', !on);
         });
-        dots.forEach((d) => {
-            const on = Number(d.dataset.pdDot) === Math.min(photo, dots.length - 1) && photo < dots.length;
+        if (moreBtn) {
+            const on = photo >= VISIBLE;
+            moreBtn.classList.toggle('border-neutral-900', on);
+            moreBtn.classList.toggle('border-transparent', !on);
+            moreBtn.textContent = on ? `${photo + 1}/${data.gallery.length}` : `+${data.gallery.length - VISIBLE}`;
+        }
+        $$('[data-pd-dot]', dotsWrap).forEach((d) => {
+            const on = Number(d.dataset.pdDot) === photo;
+            d.setAttribute('aria-current', String(on));
             d.classList.toggle('w-5', on);
             d.classList.toggle('bg-neutral-900', on);
             d.classList.toggle('w-1.5', !on);
             d.classList.toggle('bg-neutral-400', !on);
         });
         if (zoomImg) {
-            zoomImg.src = data.gallery[photo];
+            zoomImg.src = src;
+            zoomImg.alt = main.alt;
             zoomCount.textContent = `${photo + 1} / ${data.gallery.length}`;
         }
     };
-    thumbs.forEach((t) => t.addEventListener('click', () => showPhoto(Number(t.dataset.pdThumb))));
-    q('more')?.addEventListener('click', (e) => {
-        showPhoto(thumbs.length);
-        overlays.open('pd-zoom', e.currentTarget);
+    showPhoto(0, { instant: true });
+    thumbsWrap.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-pd-thumb]');
+        if (t) return showPhoto(Number(t.dataset.pdThumb));
+        // "+N" walks through the photos that have no thumbnail (5th, 6th, 7th, then back to the 5th).
+        if (e.target.closest('[data-pd-more]')) showPhoto(photo >= VISIBLE && photo < data.gallery.length - 1 ? photo + 1 : VISIBLE);
     });
-    q('zoom').addEventListener('click', (e) => {
-        showPhoto(photo);
-        overlays.open('pd-zoom', e.currentTarget);
+    dotsWrap.addEventListener('click', (e) => {
+        const d = e.target.closest('[data-pd-dot]');
+        if (d) showPhoto(Number(d.dataset.pdDot));
     });
-    main.addEventListener('click', () => overlays.open('pd-zoom', q('zoom')));
+    const openZoom = (trigger) => {
+        showPhoto(photo, { instant: true });
+        overlays.open('pd-zoom', trigger);
+    };
+    q('zoom').addEventListener('click', (e) => openZoom(e.currentTarget));
+    main.addEventListener('click', () => openZoom(q('zoom')));
     main.classList.add('cursor-zoom-in');
-    $$('[data-pd-zoom-nav]', zoom ?? document.createElement('div')).forEach((b) => b.addEventListener('click', () => showPhoto(photo + Number(b.dataset.pdZoomNav))));
+    if (zoom) {
+        $$('[data-pd-zoom-nav]', zoom).forEach((b) => b.addEventListener('click', () => showPhoto(photo + Number(b.dataset.pdZoomNav), { instant: true })));
+        // Click on the empty area around the photo closes the lightbox.
+        $('[data-pd-zoom-stage]', zoom)?.addEventListener('click', (e) => e.target === e.currentTarget && overlays.close());
+    }
     document.addEventListener('keydown', (e) => {
         if (zoom?.dataset.open !== 'true') return;
-        if (e.key === 'ArrowRight') showPhoto(photo + 1);
-        if (e.key === 'ArrowLeft') showPhoto(photo - 1);
+        if (e.key === 'ArrowRight') showPhoto(photo + 1, { instant: true });
+        if (e.key === 'ArrowLeft') showPhoto(photo - 1, { instant: true });
     });
-    // Swipe on the main photo (touch).
     let touchX = null;
-    main.addEventListener('touchstart', (e) => (touchX = e.touches[0].clientX), { passive: true });
-    main.addEventListener('touchend', (e) => {
+    const onSwipeStart = (e) => (touchX = e.touches[0].clientX);
+    const onSwipeEnd = (e) => {
         if (touchX === null) return;
         const dx = e.changedTouches[0].clientX - touchX;
-        if (Math.abs(dx) > 40) showPhoto(photo + (dx < 0 ? 1 : -1));
+        if (Math.abs(dx) > 40) showPhoto(photo + (dx < 0 ? 1 : -1), { instant: true });
         touchX = null;
+    };
+    [main, zoomImg].filter(Boolean).forEach((el) => {
+        el.addEventListener('touchstart', onSwipeStart, { passive: true });
+        el.addEventListener('touchend', onSwipeEnd);
     });
 
     // ----- Colour -----
-    $$('[data-pd-color]', page).forEach((b) =>
-        b.addEventListener('click', () => {
-            color = b.dataset.pdColor;
-            $$('[data-pd-color]', page).forEach((o) => {
-                const on = o === b;
-                o.setAttribute('aria-checked', String(on));
-                o.classList.toggle('ring-[1.5px]', on);
-                o.classList.toggle('ring-neutral-900', on);
-                o.classList.toggle('ring-1', !on);
-                o.classList.toggle('ring-neutral-200', !on);
-            });
-            q('color-name').textContent = color;
-            pop(b, [0.9, 1.05, 1], 220);
-        }),
-    );
+    colorsWrap.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pd-color]');
+        if (!b) return;
+        color = b.dataset.pdColor;
+        $$('[data-pd-color]', colorsWrap).forEach((o) => {
+            const on = o === b;
+            o.setAttribute('aria-checked', String(on));
+            o.classList.toggle('ring-[1.5px]', on);
+            o.classList.toggle('ring-neutral-900', on);
+            o.classList.toggle('ring-1', !on);
+            o.classList.toggle('ring-neutral-200', !on);
+            o.classList.toggle('hover:ring-neutral-400', !on);
+        });
+        q('color-name').textContent = color;
+        pop(b, [0.9, 1.05, 1], 220);
+        paintStock();
+    });
+
+    // ----- Stock (per size, minus what is already in the cart) -----
+    const inCart = () => cart.items.find((i) => i.id === cart.makeId(data.name, color, size))?.qty ?? 0;
+    const available = () => Math.max(0, Math.min(MAX_PER_ORDER, (data.stock[size] ?? 0) - inCart()));
+    const stockEl = q('stock');
+    const qtyEl = q('qty-value');
+    function paintStock() {
+        const left = data.stock[size] ?? 0;
+        const avail = available();
+        if (qty > Math.max(1, avail)) qty = Math.max(1, avail);
+        const label = size === 'One Size' ? '' : ` untuk ukuran ${size}`;
+        let text;
+        let tone;
+        if (!left) [text, tone] = [`Stok habis${label}`, 'bg-neutral-300'];
+        else if (!avail) [text, tone] = [`Semua stok${label} (${left} pcs) sudah ada di keranjangmu`, 'bg-amber-500'];
+        else if (left <= 5) [text, tone] = [`Sisa ${left} stok${label} — segera checkout${inCart() ? ` · ${inCart()} sudah di keranjangmu` : ''}`, 'bg-[#c25e1a]'];
+        else [text, tone] = [`Stok tersedia${label} · maks. ${Math.min(MAX_PER_ORDER, avail)} pcs per pesanan`, 'bg-emerald-500'];
+        stockEl.replaceChildren(h('span', `h-1.5 w-1.5 shrink-0 rounded-full ${tone}`), text);
+        qtyEl.textContent = qty;
+        $('[data-pd-qty="-1"]', page).disabled = qty <= 1;
+        $('[data-pd-qty="1"]', page).disabled = qty >= avail;
+        q('add').disabled = !avail;
+        q('buy').disabled = !left;
+        q('add').textContent = left ? (avail ? 'Tambah ke Keranjang' : 'Sudah di Keranjang') : 'Stok Habis';
+    }
 
     // ----- Size ↔ size guide row -----
     const SIZE_ON = ['border-neutral-900', 'bg-neutral-900', 'text-white'];
     const SIZE_OFF = ['border-neutral-200', 'bg-white', 'text-neutral-700', 'hover:border-neutral-900'];
     const selectSize = (value) => {
         size = value;
-        $$('[data-pd-size]', page).forEach((o) => {
+        $$('[data-pd-size]', sizesWrap).forEach((o) => {
             const on = o.dataset.pdSize === value;
             o.classList.remove(...(on ? SIZE_OFF : SIZE_ON));
             o.classList.add(...(on ? SIZE_ON : SIZE_OFF));
@@ -4290,30 +4691,32 @@ function initProductPage(overlays) {
             row.classList.toggle('text-neutral-900', on);
             row.classList.toggle('text-neutral-600', !on);
         });
+        qty = 1;
+        paintStock();
     };
-    $$('[data-pd-size]', page).forEach((b) => b.addEventListener('click', () => selectSize(b.dataset.pdSize)));
+    sizesWrap.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pd-size]');
+        if (b && !b.disabled) selectSize(b.dataset.pdSize);
+    });
+    selectSize(size);
 
-    // ----- Quantity -----
-    const qtyEl = q('qty-value');
-    const paintQty = () => {
-        qtyEl.textContent = qty;
-        $('[data-pd-qty="-1"]', page).disabled = qty <= 1;
-        $('[data-pd-qty="1"]', page).disabled = qty >= MAX_QTY;
-    };
+    // ----- Quantity (1 … stock available, max 10 per order) -----
     $$('[data-pd-qty]', page).forEach((b) =>
         b.addEventListener('click', () => {
             const next = qty + Number(b.dataset.pdQty);
-            if (next > MAX_QTY) return toast(`Maksimal ${MAX_QTY} pcs per produk`);
+            const avail = available();
+            if (next > avail) return toast(avail >= MAX_PER_ORDER ? `Maksimal ${MAX_PER_ORDER} pcs per pesanan` : `Stok tersisa ${avail} pcs untuk pilihan ini`);
             qty = Math.max(1, next);
-            paintQty();
+            paintStock();
             pop(qtyEl, [1.2, 1], 180);
         }),
     );
-    paintQty();
+    cart.onChange(paintStock);
 
     // ----- Cart / Buy now -----
     const line = () => ({ name: data.name, size, color, price: data.price, compare: data.compare, category: data.category, image: data.image, qty });
     q('add').addEventListener('click', (e) => {
+        if (qty > available()) return paintStock();
         cart.add(line());
         pop(e.currentTarget, [0.97, 1], 180);
         toast(`${data.name} (${color}, ${size}) ×${qty} ditambahkan ke keranjang`, {
@@ -4322,6 +4725,8 @@ function initProductPage(overlays) {
         });
     });
     q('buy').addEventListener('click', (e) => {
+        if (!data.stock[size]) return toast(`Ukuran ${size} sedang habis`);
+        qty = Math.min(qty, data.stock[size], MAX_PER_ORDER);
         const item = line();
         const id = cart.makeId(item.name, item.color, item.size);
         // Buy now = only this line goes to checkout; it is also kept in the cart (selected) until paid.
@@ -4517,7 +4922,7 @@ function initProductPage(overlays) {
                 return toast(bad[2]);
             }
             const all = store.get(REVIEWS_KEY, {});
-            const review = { rating, title: t, body: b, name: n, variant: size === 'One Size' ? color : `Ukuran ${size} · ${color}`, date: 'Baru saja', at: Date.now() };
+            const review = { rating, title: t, body: b, name: n, variant: size === 'One Size' ? color : `Ukuran ${size} · ${color}`, date: fullDay(nowWIB()), at: Date.now() };
             store.set(REVIEWS_KEY, { ...(all && typeof all === 'object' ? all : {}), [data.slug]: [review, ...stored()] });
             sheet.close();
             renderReviews();
@@ -5752,6 +6157,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initPaymentPage();
     initTrackPage();
     initProductLinks();
+    initWishlistCounter();
     initProductPage(overlays);
     initStorageSync();
     const openQuickView = initQuickView(overlays);

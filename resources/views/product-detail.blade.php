@@ -106,16 +106,16 @@
                 <span class="mx-1.5" aria-hidden="true">/</span>
                 <a href="{{ url('/') }}/#koleksi-pilihan" class="transition hover:text-neutral-900">Koleksi</a>
                 <span class="mx-1.5" aria-hidden="true">/</span>
-                <a href="{{ url('/') }}/?filter={{ $filterKey }}" class="transition hover:text-neutral-900">{{ $base['category'] }}</a>
+                <a href="{{ url('/') }}/?filter={{ $filterKey }}" data-pd-crumb-cat class="transition hover:text-neutral-900">{{ $base['category'] }}</a>
                 <span class="mx-1.5" aria-hidden="true">/</span>
-                <span class="text-neutral-600" aria-current="page">{{ $base['name'] }}</span>
+                <span data-pd-crumb-name class="text-neutral-600" aria-current="page">{{ $base['name'] }}</span>
             </nav>
 
             {{-- ===== Section 1 — Hero ===== --}}
             <section class="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12" aria-label="Detail produk">
                 {{-- Gallery --}}
                 <div class="flex flex-col-reverse gap-4 sm:flex-row lg:sticky lg:top-28 lg:col-span-7">
-                    <div class="flex shrink-0 gap-3 sm:w-20 sm:flex-col" role="tablist" aria-label="Foto produk">
+                    <div data-pd-thumbs class="flex shrink-0 gap-3 sm:w-20 sm:flex-col" role="tablist" aria-label="Foto produk">
                         @foreach (array_slice($gallery, 0, 4) as $i => $src)
                             <button type="button" data-pd-thumb="{{ $i }}" role="tab" aria-selected="{{ $i === 0 ? 'true' : 'false' }}" aria-label="Foto {{ $i + 1 }}"
                                     class="aspect-square w-[calc((100%-3rem)/5)] overflow-hidden rounded-2xl border-[1.5px] bg-[#e9e6e0] transition sm:w-full {{ $i === 0 ? 'border-neutral-900' : 'border-transparent opacity-75 hover:opacity-100' }}">
@@ -137,9 +137,9 @@
                                 class="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-900 shadow-sm transition hover:scale-105 active:scale-95 aria-pressed:text-rose-500">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px] fill-transparent transition-colors [[aria-pressed=true]_&]:fill-current" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $paths['heart'] !!}</svg>
                         </button>
-                        <div class="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1.5 backdrop-blur" aria-hidden="true">
-                            @foreach (array_slice($gallery, 0, 4) as $i => $src)
-                                <span data-pd-dot="{{ $i }}" class="h-1.5 rounded-full transition-all duration-300 {{ $i === 0 ? 'w-5 bg-neutral-900' : 'w-1.5 bg-neutral-400' }}"></span>
+                        <div data-pd-dots class="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1.5 backdrop-blur" role="tablist" aria-label="Pilih foto">
+                            @foreach ($gallery as $i => $src)
+                                <button type="button" data-pd-dot="{{ $i }}" aria-label="Foto {{ $i + 1 }}" class="h-1.5 rounded-full transition-all duration-300 {{ $i === 0 ? 'w-5 bg-neutral-900' : 'w-1.5 bg-neutral-400 hover:bg-neutral-600' }}"></button>
                             @endforeach
                         </div>
                         <button type="button" data-pd-zoom class="absolute right-4 bottom-4 flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-900 shadow-sm transition hover:scale-105 active:scale-95" aria-label="Perbesar foto">
@@ -150,8 +150,8 @@
 
                 {{-- Info + buy --}}
                 <div class="lg:col-span-5">
-                    <p class="text-[11px] font-medium tracking-widest text-neutral-400 uppercase">{{ $base['category'] }}</p>
-                    <h1 class="mt-1.5 text-3xl font-normal tracking-tight text-neutral-900 md:text-4xl">{{ $base['name'] }}</h1>
+                    <p data-pd-category class="text-[11px] font-medium tracking-widest text-neutral-400 uppercase">{{ $base['category'] }}</p>
+                    <h1 data-pd-name class="mt-1.5 text-3xl font-normal tracking-tight text-neutral-900 md:text-4xl">{{ $base['name'] }}</h1>
                     <div class="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-neutral-500">
                         {!! $stars() !!}
                         <span data-pd-avg class="font-semibold text-neutral-900">{{ number_format($average, 1) }}</span>
@@ -162,18 +162,16 @@
                     </div>
 
                     <div class="mt-4 flex flex-wrap items-center gap-2.5">
-                        <span class="text-2xl font-semibold text-neutral-900">{{ $rp($price) }}</span>
-                        @if ($save)
-                            <span class="text-sm text-neutral-400 line-through">{{ $rp($compare) }}</span>
-                            <span class="rounded-full bg-[#e4ecf4] px-2.5 py-1 text-[11px] font-semibold text-[#1e3454]">Hemat {{ $rp($save) }}</span>
-                        @endif
+                        <span data-pd-price class="text-2xl font-semibold text-neutral-900">{{ $rp($price) }}</span>
+                        <span data-pd-compare @unless ($save) hidden @endunless class="text-sm text-neutral-400 line-through">{{ $rp($compare) }}</span>
+                        <span data-pd-save @unless ($save) hidden @endunless class="rounded-full bg-[#e4ecf4] px-2.5 py-1 text-[11px] font-semibold text-[#1e3454]">Hemat {{ $rp($save) }}</span>
                     </div>
-                    <p class="mt-1.5 text-[11px] text-neutral-400">atau cicilan 0% mulai {{ $rp((int) ceil($price / 12)) }}/bulan dengan Kartu Kredit tertentu</p>
+                    <p data-pd-installment class="mt-1.5 text-[11px] text-neutral-400">atau cicilan 0% mulai {{ $rp((int) ceil($price / 12)) }}/bulan dengan Kartu Kredit tertentu</p>
 
                     {{-- Colour --}}
                     <div class="mt-6">
                         <p class="text-xs text-neutral-500">Warna: <span data-pd-color-name class="font-medium text-neutral-900">{{ $colors[0]['name'] }}</span></p>
-                        <div class="mt-2.5 flex items-center gap-3" role="radiogroup" aria-label="Pilih warna">
+                        <div data-pd-colors class="mt-2.5 flex items-center gap-3" role="radiogroup" aria-label="Pilih warna">
                             @foreach ($colors as $i => $c)
                                 <button type="button" data-pd-color="{{ $c['name'] }}" role="radio" aria-checked="{{ $i === 0 ? 'true' : 'false' }}" aria-label="{{ $c['name'] }}"
                                         class="h-8 w-8 rounded-full ring-offset-2 transition {{ $i === 0 ? 'ring-[1.5px] ring-neutral-900' : 'ring-1 ring-neutral-200 hover:ring-neutral-400' }}"
@@ -188,13 +186,14 @@
                             <p class="text-xs text-neutral-500">Ukuran: <span data-pd-size-name class="font-medium text-neutral-900">{{ $defaultSize }}</span></p>
                             <button type="button" data-pd-to-guide class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1e3454] underline-offset-4 hover:underline">{!! $icon($paths['ruler'], 'h-3.5 w-3.5') !!}Panduan Ukuran</button>
                         </div>
-                        <div class="mt-2.5 grid {{ $isApparel ? 'grid-cols-5' : 'grid-cols-2' }} gap-2" role="radiogroup" aria-label="Pilih ukuran">
+                        <div data-pd-sizes class="mt-2.5 grid {{ $isApparel ? 'grid-cols-5' : 'grid-cols-2' }} gap-2" role="radiogroup" aria-label="Pilih ukuran">
                             @foreach ($sizes as $size)
                                 <button type="button" data-pd-size="{{ $size }}" role="radio" aria-checked="{{ $size === $defaultSize ? 'true' : 'false' }}"
                                         class="h-11 rounded-xl border text-xs font-medium transition md:text-sm {{ $size === $defaultSize ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-900' }}">{{ $size }}</button>
                             @endforeach
                         </div>
-                        <p class="mt-2 text-[11px] text-neutral-400">{{ $isApparel ? 'Model tinggi 180 cm, berat 72 kg menggunakan ukuran M' : 'Satu ukuran — dimensi lengkap ada di Panduan Ukuran' }}</p>
+                        <p data-pd-stock class="mt-2.5 flex items-center gap-1.5 text-[11px] text-neutral-500" aria-live="polite"></p>
+                        <p data-pd-size-note class="mt-1 text-[11px] text-neutral-400">{{ $isApparel ? 'Model tinggi 180 cm, berat 72 kg menggunakan ukuran M' : 'Satu ukuran — dimensi lengkap ada di Panduan Ukuran' }}</p>
                     </div>
 
                     {{-- CTA --}}
@@ -236,7 +235,7 @@
                                 </button>
                                 <div id="pd-acc-{{ $i }}" data-pd-acc-panel class="grid transition-[grid-template-rows] duration-300 ease-out {{ $acc['open'] ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]' }}">
                                     <div class="overflow-hidden">
-                                        <div class="pb-4 text-xs leading-relaxed text-neutral-500 md:text-[13px]">{!! $acc['body'] !!}</div>
+                                        <div @if ($i === 0) data-pd-desc @endif class="pb-4 text-xs leading-relaxed text-neutral-500 md:text-[13px]">{!! $acc['body'] !!}</div>
                                     </div>
                                 </div>
                             </div>
@@ -277,7 +276,7 @@
                 <div data-pd-panel="spec" class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
                     <div class="lg:col-span-6">
                         <h3 class="text-base font-medium text-neutral-900">Spesifikasi</h3>
-                        <dl class="mt-4 divide-y divide-neutral-100 text-xs md:text-[13px]">
+                        <dl data-pd-specs class="mt-4 divide-y divide-neutral-100 text-xs md:text-[13px]">
                             @foreach ($p['specs'] as $k => $v)
                                 <div class="flex justify-between gap-6 py-3"><dt class="text-neutral-500">{{ $k }}</dt><dd class="text-right font-medium text-neutral-900">{{ $v }}</dd></div>
                             @endforeach
@@ -400,13 +399,11 @@
         <div data-overlay="pd-zoom" role="dialog" aria-modal="true" aria-label="Foto {{ $base['name'] }}"
              class="group/ov pointer-events-none invisible fixed inset-0 z-50 flex items-center justify-center p-4 data-[open=true]:pointer-events-auto data-[open=true]:visible">
             <div data-overlay-backdrop class="absolute inset-0 bg-neutral-950/85 opacity-0 backdrop-blur-sm transition duration-300 group-data-[open=true]/ov:opacity-100"></div>
-            <figure class="relative flex max-h-full w-full max-w-4xl scale-95 flex-col items-center opacity-0 transition duration-300 group-data-[open=true]/ov:scale-100 group-data-[open=true]/ov:opacity-100">
+            <figure data-pd-zoom-stage class="relative flex max-h-full w-full max-w-4xl scale-95 flex-col items-center opacity-0 transition duration-300 group-data-[open=true]/ov:scale-100 group-data-[open=true]/ov:opacity-100">
                 <img data-pd-zoom-img src="{{ $gallery[0] }}" alt="{{ $base['name'] }}" class="max-h-[80svh] w-auto rounded-[24px] object-contain">
-                <figcaption class="mt-4 flex items-center gap-4 text-xs text-white/80">
-                    <button type="button" data-pd-zoom-nav="-1" class="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white hover:text-neutral-900" aria-label="Foto sebelumnya">{!! $icon('<path d="m15 18-6-6 6-6"/>') !!}</button>
-                    <span data-pd-zoom-count class="tabular-nums">1 / {{ count($gallery) }}</span>
-                    <button type="button" data-pd-zoom-nav="1" class="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white hover:text-neutral-900" aria-label="Foto berikutnya">{!! $icon('<path d="m9 18 6-6-6-6"/>') !!}</button>
-                </figcaption>
+                <button type="button" data-pd-zoom-nav="-1" class="absolute top-1/2 left-0 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur transition hover:bg-white hover:text-neutral-900 sm:-left-16" aria-label="Foto sebelumnya">{!! $icon('<path d="m15 18-6-6 6-6"/>') !!}</button>
+                <button type="button" data-pd-zoom-nav="1" class="absolute top-1/2 right-0 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur transition hover:bg-white hover:text-neutral-900 sm:-right-16" aria-label="Foto berikutnya">{!! $icon('<path d="m9 18 6-6-6-6"/>') !!}</button>
+                <figcaption class="mt-4 text-xs text-white/80"><span data-pd-zoom-count class="tabular-nums">1 / {{ count($gallery) }}</span> · Tekan ← → untuk berpindah, Esc untuk menutup</figcaption>
                 <button type="button" data-close-overlay class="absolute -top-2 right-0 flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-900 transition hover:scale-105 sm:-right-12" aria-label="Tutup">{!! $icon('<path d="M18 6 6 18M6 6l12 12"/>') !!}</button>
             </figure>
         </div>
