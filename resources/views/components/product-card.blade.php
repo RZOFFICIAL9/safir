@@ -1,4 +1,9 @@
-@props(['product', 'badgeClass'])
+@props(['product', 'badgeClass', 'link' => false])
+
+@php
+    // link=true → image + title open the product page (/produk/{slug}); otherwise they open the Quick View.
+    $href = $link ? route('product', \Illuminate\Support\Str::slug($product['name'])) : null;
+@endphp
 
 {{--
     Product card — same markup/styling as the "Produk Terbaru" cards, so it is wired
@@ -15,7 +20,7 @@
          data-badge="{{ $product['badge'] }}"
          data-badge-class="{{ $badgeClass }}"
          data-sizes="{{ implode(',', $product['sizes']) }}">
-    <div class="group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-2xl bg-[#dcd8cf]" data-quickview>
+    <div class="group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-2xl bg-[#dcd8cf]" @if ($href) data-product-link="{{ $href }}" @else data-quickview @endif>
         <img src="{{ $product['image'] }}" alt="{{ $product['name'] }}" loading="lazy"
              class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105">
 
@@ -32,7 +37,11 @@
     <div class="mt-4">
         <p class="text-[11px] font-medium tracking-[0.08em] text-neutral-400 uppercase">{{ $product['category'] }}</p>
         <h3 class="mt-1 text-base font-medium text-neutral-900">
-            <button type="button" data-quickview class="text-left underline-offset-4 hover:underline">{{ $product['name'] }}</button>
+            @if ($href)
+                <a href="{{ $href }}" class="text-left underline-offset-4 hover:underline">{{ $product['name'] }}</a>
+            @else
+                <button type="button" data-quickview class="text-left underline-offset-4 hover:underline">{{ $product['name'] }}</button>
+            @endif
         </h3>
         <p class="mt-1.5 line-clamp-2 text-xs leading-relaxed text-neutral-500 md:text-[13px]">{{ $product['description'] }}</p>
         <p class="mt-3 flex items-baseline gap-2.5">

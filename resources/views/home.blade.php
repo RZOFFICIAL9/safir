@@ -164,7 +164,7 @@
                                  data-badge="{{ $product['badge'] }}"
                                  data-badge-class="{{ $badgeClass[$product['badge']] }}"
                                  data-sizes="{{ implode(',', $product['sizes']) }}">
-                            <div class="group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-2xl bg-[#dcd8cf]" data-quickview>
+                            <div class="group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-2xl bg-[#dcd8cf]" data-product-link="{{ route('product', \Illuminate\Support\Str::slug($product['name'])) }}">
                                 <img src="{{ $img }}" alt="{{ $product['name'] }}" loading="lazy"
                                      class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105">
 
@@ -181,7 +181,7 @@
                             <div class="mt-4">
                                 <p class="text-[11px] font-medium tracking-[0.08em] text-neutral-400 uppercase">{{ $product['category'] }}</p>
                                 <h3 class="mt-1 text-base font-medium text-neutral-900">
-                                    <button type="button" data-quickview class="text-left underline-offset-4 hover:underline">{{ $product['name'] }}</button>
+                                    <a href="{{ route('product', \Illuminate\Support\Str::slug($product['name'])) }}" class="text-left underline-offset-4 hover:underline">{{ $product['name'] }}</a>
                                 </h3>
                                 <p class="mt-1.5 line-clamp-2 text-xs leading-relaxed text-neutral-500 md:text-[13px]">{{ $product['description'] }}</p>
                                 <p class="mt-3 flex items-baseline gap-2.5">
@@ -420,7 +420,7 @@
             <ul id="koleksi-pilihan-grid" data-filter-grid class="mt-12 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4" aria-live="polite">
                 @foreach ($curated as $i => $item)
                     <li data-reveal data-filter-item="{{ $item['filter'] }}" style="--reveal-delay: {{ 120 + ($i % 4) * 100 }}ms">
-                        <x-product-card :badge-class="$curatedBadgeClass[$item['badge']]"
+                        <x-product-card link :badge-class="$curatedBadgeClass[$item['badge']]"
                                         :product="array_merge($item, ['image' => asset('images/'.$item['image'])])" />
                     </li>
                 @endforeach

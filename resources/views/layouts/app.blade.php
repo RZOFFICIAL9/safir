@@ -56,6 +56,7 @@
                 'badge' => $p['badge'],
                 'badgeClass' => config('safir.badge_classes')[$p['badge']] ?? 'bg-white text-neutral-900',
                 'sizes' => implode(',', $p['sizes']),
+                'slug' => \Illuminate\Support\Str::slug($p['name']),
             ])->values();
         @endphp
         <script type="application/json" data-catalog>@json($catalogJson)</script>

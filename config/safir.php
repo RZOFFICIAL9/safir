@@ -111,4 +111,114 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Product detail page (/produk/{slug})
+    |--------------------------------------------------------------------------
+    | 'color_hex'      swatch colours.
+    | 'detail_defaults' per category (features, specs, material, size guide, reviews).
+    | 'details'         per-slug overrides (merged over the category defaults).
+    | Image paths are relative to public/images.
+    */
+    'color_hex' => [
+        'Navy' => '#1e3454', 'Hitam' => '#171717', 'Olive' => '#556147', 'Sand' => '#c9bea9',
+        'Charcoal' => '#3f3f46', 'Stone' => '#a8a29e', 'Khaki' => '#b5a27f', 'Putih' => '#f5f5f4',
+    ],
+
+    'detail_defaults' => [
+        'Jaket Travel' => [
+            'tag' => 'TAHAN AIR',
+            'sizes' => ['S', 'M', 'L', 'XL', 'XXL'],
+            'features' => [
+                ['icon' => 'drop', 'value' => '10.000 mm', 'title' => 'Rating tahan air', 'desc' => 'Lapisan DWR dengan seam-sealed di bagian kritis.'],
+                ['icon' => 'feather', 'value' => '480 gram', 'title' => 'Super ringan', 'desc' => 'Lebih ringan dari sebotol air mineral 500 ml.'],
+                ['icon' => 'grid', 'value' => '6 saku', 'title' => 'Tersembunyi', 'desc' => 'Termasuk saku paspor & saku dalam ber-resleting.'],
+                ['icon' => 'box', 'value' => 'Packable', 'title' => 'Lipat ke saku', 'desc' => 'Dapat dilipat menjadi pouch ukuran telapak tangan.'],
+            ],
+            'specs' => ['Bahan luar' => 'Nylon ripstop 40D + DWR', 'Lapisan dalam' => 'Mesh polyester breathable', 'Fitur utama' => 'Hood adjustable, 6 saku, ventilasi ketiak', 'Berat' => '480 gram (ukuran M)', 'Fit' => 'Regular fit, panjang sedang', 'Asal' => 'Dirancang di Jakarta, Indonesia'],
+            'material' => ['Nylon ripstop 40D dengan lapisan DWR (Durable Water Repellent) bebas PFC.', 'Seam-sealed pada bahu dan hood, ritsleting YKK water-resistant.', 'Cuci dengan tangan atau mesin mode lembut di suhu 30°C, tanpa pemutih.', 'Jangan disetrika langsung; keringkan diangin-anginkan agar lapisan DWR awet.'],
+            'guide' => ['cols' => ['Ukuran', 'Dada', 'Panjang', 'Lengan'], 'rows' => ['S' => [104, 70, 61], 'M' => [110, 72, 63], 'L' => [116, 74, 65], 'XL' => [122, 76, 67], 'XXL' => [128, 78, 69]]],
+        ],
+        'Outer' => [
+            'tag' => 'BREATHABLE',
+            'sizes' => ['S', 'M', 'L', 'XL', 'XXL'],
+            'features' => [
+                ['icon' => 'wind', 'value' => 'Breathable', 'title' => 'Sirkulasi udara', 'desc' => 'Tetap sejuk dipakai seharian di cuaca tropis.'],
+                ['icon' => 'feather', 'value' => '390 gram', 'title' => 'Ringan', 'desc' => 'Mudah dilapis di atas kaos maupun kemeja.'],
+                ['icon' => 'grid', 'value' => '4 saku', 'title' => 'Fungsional', 'desc' => 'Saku dada dan saku samping untuk barang kecil.'],
+                ['icon' => 'box', 'value' => 'Anti kusut', 'title' => 'Siap dipakai', 'desc' => 'Tetap rapi setelah dikeluarkan dari koper.'],
+            ],
+            'specs' => ['Bahan luar' => 'Linen-cotton blend 55/45', 'Lapisan dalam' => 'Tanpa lapisan', 'Fitur utama' => 'Kancing tanduk, 4 saku', 'Berat' => '390 gram (ukuran M)', 'Fit' => 'Relaxed fit', 'Asal' => 'Dirancang di Jakarta, Indonesia'],
+            'material' => ['Linen-cotton blend yang semakin lembut setiap dicuci.', 'Cuci mesin 30°C dengan warna senada.', 'Setrika suhu sedang saat masih sedikit lembap.'],
+            'guide' => ['cols' => ['Ukuran', 'Dada', 'Panjang', 'Lengan'], 'rows' => ['S' => [102, 69, 60], 'M' => [108, 71, 62], 'L' => [114, 73, 64], 'XL' => [120, 75, 66], 'XXL' => [126, 77, 68]]],
+        ],
+        'Baju' => [
+            'tag' => 'ANTI BAU',
+            'sizes' => ['S', 'M', 'L', 'XL', 'XXL'],
+            'features' => [
+                ['icon' => 'drop', 'value' => 'Quick-dry', 'title' => 'Cepat kering', 'desc' => 'Kering dalam 2–3 jam setelah dicuci di wastafel hotel.'],
+                ['icon' => 'feather', 'value' => '160 gram', 'title' => 'Ringan', 'desc' => 'Hemat ruang dan berat di koper kabin.'],
+                ['icon' => 'wind', 'value' => 'Anti bau', 'title' => 'Segar berhari-hari', 'desc' => 'Serat alami menahan bau walau dipakai berulang.'],
+                ['icon' => 'box', 'value' => 'Anti kusut', 'title' => 'Siap dipakai', 'desc' => 'Tetap rapi tanpa perlu disetrika.'],
+            ],
+            'specs' => ['Bahan luar' => 'Merino wool 150 gsm', 'Lapisan dalam' => 'Tanpa lapisan', 'Fitur utama' => 'Jahitan flatlock, label tanpa gatal', 'Berat' => '160 gram (ukuran M)', 'Fit' => 'Regular fit', 'Asal' => 'Dirancang di Jakarta, Indonesia'],
+            'material' => ['Merino wool 17,5 mikron yang lembut di kulit.', 'Cuci mesin mode wol, maksimal 30°C.', 'Keringkan mendatar; hindari mesin pengering.'],
+            'guide' => ['cols' => ['Ukuran', 'Dada', 'Panjang', 'Lengan'], 'rows' => ['S' => [96, 68, 20], 'M' => [102, 70, 21], 'L' => [108, 72, 22], 'XL' => [114, 74, 23], 'XXL' => [120, 76, 24]]],
+        ],
+        'Celana' => [
+            'tag' => 'QUICK-DRY',
+            'sizes' => ['S', 'M', 'L', 'XL', 'XXL'],
+            'features' => [
+                ['icon' => 'drop', 'value' => 'Quick-dry', 'title' => 'Cepat kering', 'desc' => 'Bahan nylon-spandex yang cepat kering saat basah.'],
+                ['icon' => 'feather', 'value' => '420 gram', 'title' => 'Ringan', 'desc' => 'Nyaman untuk hiking maupun penerbangan panjang.'],
+                ['icon' => 'grid', 'value' => '6 saku', 'title' => 'Ber-resleting', 'desc' => 'Saku cargo dan saku belakang beresleting.'],
+                ['icon' => 'box', 'value' => '4-way stretch', 'title' => 'Bebas bergerak', 'desc' => 'Melar ke segala arah tanpa kehilangan bentuk.'],
+            ],
+            'specs' => ['Bahan luar' => 'Nylon-spandex 4-way stretch', 'Lapisan dalam' => 'Kantong mesh', 'Fitur utama' => 'Pinggang elastis, saku resleting', 'Berat' => '420 gram (ukuran M)', 'Fit' => 'Tapered fit', 'Asal' => 'Dirancang di Jakarta, Indonesia'],
+            'material' => ['Nylon 88% · spandex 12% dengan lapisan DWR ringan.', 'Cuci mesin 30°C, balik bagian dalam sebelum dicuci.', 'Jangan gunakan pelembut pakaian agar daya serap tetap baik.'],
+            'guide' => ['cols' => ['Ukuran', 'Pinggang', 'Panjang', 'Paha'], 'rows' => ['S' => [74, 100, 58], 'M' => [80, 102, 61], 'L' => [86, 104, 64], 'XL' => [92, 106, 67], 'XXL' => [98, 108, 70]]],
+        ],
+        'Aksesoris' => [
+            'tag' => 'TAHAN LAMA',
+            'sizes' => ['One Size'],
+            'features' => [
+                ['icon' => 'drop', 'value' => 'Water-resistant', 'title' => 'Tahan cipratan', 'desc' => 'Kanvas berlapis yang aman dari hujan ringan.'],
+                ['icon' => 'feather', 'value' => 'Ringan', 'title' => 'Mudah dibawa', 'desc' => 'Dirancang untuk perjalanan harian maupun liburan.'],
+                ['icon' => 'grid', 'value' => 'Multi saku', 'title' => 'Tertata rapi', 'desc' => 'Kompartemen terpisah untuk barang penting.'],
+                ['icon' => 'box', 'value' => 'Kabin', 'title' => 'Ramah bagasi', 'desc' => 'Ukuran pas untuk bagasi kabin pesawat.'],
+            ],
+            'specs' => ['Bahan luar' => 'Kanvas 12oz berlapis wax', 'Lapisan dalam' => 'Nylon 210D', 'Fitur utama' => 'Ritsleting YKK, strap adjustable', 'Berat' => 'Lihat deskripsi', 'Fit' => 'One size', 'Asal' => 'Dirancang di Jakarta, Indonesia'],
+            'material' => ['Kanvas 12oz berlapis wax untuk ketahanan cuaca.', 'Bersihkan dengan kain lembap; jangan dicuci mesin.', 'Simpan di tempat kering, jauh dari sinar matahari langsung.'],
+            'guide' => ['cols' => ['Ukuran', 'Lebar', 'Tinggi', 'Tebal'], 'rows' => ['One Size' => [52, 30, 25]]],
+        ],
+    ],
+
+    'details' => [
+        'voyager-parka-navy' => [
+            'compare' => 1490000,
+            'rating' => 4.9, 'reviews' => 128, 'sold' => '410+',
+            'distribution' => [5 => 118, 4 => 8, 3 => 2, 2 => 0, 1 => 0],
+            'colors' => ['Navy', 'Hitam', 'Olive', 'Sand'],
+            'gallery' => ['products/voyager-parka-navy.jpg', 'hero-safir.jpg', 'features/signature-voyager-jacket.jpg', 'features/komunitas-airport.jpg', 'features/packing-flatlay.jpg', 'testimonials/raka-pratama.jpg', 'categories/outer.jpg'],
+            'description' => 'Voyager Parka dirancang untuk perjalanan panjang lintas cuaca. Lapisan luar nylon ripstop dengan rating tahan air 10.000 mm, jahitan di-seal, dan hood yang bisa disimpan di kerah. Enam saku tersembunyi menjaga paspor, ponsel, dan dompet tetap aman.',
+            'related' => ['trail-cargo-pants-olive', 'merino-travel-tee', 'anti-theft-sling-bag', 'bucket-hat-sand'],
+            'reviews_list' => [
+                ['rating' => 5, 'date' => '2 minggu lalu', 'title' => 'Ringan tapi beneran tahan hujan', 'body' => 'Dipakai 3 minggu keliling Jepang. Hujan, angin, sampai salju tipis — badan tetap kering. Saku dalam pas banget buat paspor.', 'name' => 'Reka Pratama', 'variant' => 'Ukuran M · Navy'],
+                ['rating' => 5, 'date' => '1 bulan lalu', 'title' => 'Kepake buat ke kantor juga', 'body' => 'Potongannya bersih, nggak kelihatan seperti jaket gunung. Bisa dilipat masuk tas kerja, praktis buat commuting KRL.', 'name' => 'Nadia Putri', 'variant' => 'Ukuran S · Navy'],
+                ['rating' => 5, 'date' => '1 bulan lalu', 'title' => 'Worth it sama harganya', 'body' => 'Bahan terasa premium dan jahitan rapi. Ukuran sesuai chart, saya tinggi 178 cm pakai L pas.', 'name' => 'Dimas Ardiansyah', 'variant' => 'Ukuran L · Hitam'],
+            ],
+        ],
+        'linen-overshirt-sand' => ['colors' => ['Sand', 'Putih', 'Olive'], 'gallery' => ['products/linen-overshirt-sand.jpg', 'categories/outer.jpg', 'features/packing-flatlay.jpg', 'features/komunitas-airport.jpg', 'hero-safir.jpg', 'categories/baju.jpg', 'testimonials/raka-pratama.jpg']],
+        'trail-cargo-pants-olive' => ['colors' => ['Olive', 'Hitam', 'Khaki'], 'gallery' => ['products/trail-cargo-pants-olive.jpg', 'categories/celana.jpg', 'features/packing-flatlay.jpg', 'features/komunitas-airport.jpg', 'hero-safir.jpg', 'products/convertible-hiking-pants.jpg', 'testimonials/raka-pratama.jpg']],
+        'weekender-duffel-40l' => ['colors' => ['Sand', 'Hitam'], 'specs_override' => ['Berat' => '950 gram', 'Fitur utama' => 'Kompartemen sepatu, strap bahu, ukuran kabin 52×30×25 cm']],
+        'oxford-shirt-white' => ['colors' => ['Putih', 'Navy', 'Sand']],
+        'merino-travel-tee' => ['colors' => ['Charcoal', 'Navy', 'Putih', 'Olive']],
+        'utility-field-jacket' => ['colors' => ['Khaki', 'Olive', 'Hitam']],
+        'packable-down-jacket' => ['colors' => ['Hitam', 'Navy', 'Olive']],
+        'tapered-chino-stone' => ['colors' => ['Stone', 'Khaki', 'Navy']],
+        'convertible-hiking-pants' => ['colors' => ['Charcoal', 'Olive', 'Khaki']],
+        'bucket-hat-sand' => ['colors' => ['Sand', 'Olive', 'Hitam'], 'guide' => ['cols' => ['Ukuran', 'Lingkar kepala', 'Lebar brim', 'Tinggi'], 'rows' => ['One Size' => [58, 7, 9]]], 'specs_override' => ['Berat' => '90 gram', 'Bahan luar' => 'Nylon ripstop UPF 50+']],
+        'anti-theft-sling-bag' => ['colors' => ['Navy', 'Hitam'], 'guide' => ['cols' => ['Ukuran', 'Lebar', 'Tinggi', 'Tebal'], 'rows' => ['One Size' => [30, 18, 8]]], 'specs_override' => ['Berat' => '350 gram', 'Bahan luar' => 'Polyester 600D anti sobek']],
+    ],
+
 ];

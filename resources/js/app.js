@@ -421,9 +421,17 @@ const APPAREL_SIZES = ['S', 'M', 'L', 'XL'];
 const defaultColor = (name) => PRODUCT_COLORS[name] ?? 'Standar';
 
 /* ---------------- Wishlist (persisted by product name) ---------------- */
-const WISHLIST_KEY = 'safir:wishlist';
+const WISHLIST_KEY = 'safir_wishlist';
+const LEGACY_WISHLIST_KEY = 'safir:wishlist';
 const wishlist = {
-    all: () => new Set(store.get(WISHLIST_KEY, [])),
+    all() {
+        if (!store.has(WISHLIST_KEY) && store.has(LEGACY_WISHLIST_KEY)) {
+            store.set(WISHLIST_KEY, store.get(LEGACY_WISHLIST_KEY, []));
+            store.remove(LEGACY_WISHLIST_KEY);
+        }
+        const list = store.get(WISHLIST_KEY, []);
+        return new Set(Array.isArray(list) ? list : []);
+    },
     has(name) {
         return this.all().has(name);
     },
@@ -534,11 +542,11 @@ const cart = {
      * (older items stored before color/compare existed still work — missing fields fall back below).
      */
     makeId: (name, color, size) => `${name}__${color ?? ''}__${size}`,
-    add({ name, size, color = defaultColor(name), price, compare = price, category = '', image, stock }) {
+    add({ name, size, color = defaultColor(name), price, compare = price, category = '', image, stock, qty = 1 }) {
         const id = this.makeId(name, color, size);
         const existing = this.items.find((i) => i.id === id);
         if (existing) {
-            existing.qty += 1;
+            existing.qty += qty;
             existing.selected = true;
         } else {
             this.items.push({
@@ -550,7 +558,7 @@ const cart = {
                 compare,
                 category,
                 image,
-                qty: 1,
+                qty,
                 selected: true,
                 stock,
             });
@@ -844,7 +852,9 @@ function initSearch(overlays, openQuickView) {
 
     const choose = (product) => {
         overlays.close();
-        openQuickView(product.el);
+        const slug = product.el.dataset.slug ?? catalogProducts().find((el) => el.dataset.name === product.name)?.dataset.slug;
+        if (slug) window.location.href = pageUrl(`produk/${slug}`);
+        else openQuickView(product.el);
     };
 
     const render = () => {
@@ -2198,7 +2208,11 @@ function initShippingPage() {
     // Nomor HP after the +62 prefix: drop a leading 0 (or a typed 62), digits only, grouped 812 3456 7890.
     const phoneInput = field('phone');
     const formatPhoneInput = () => {
-        const digits = phoneInput.value.replace(/\D/g, '').replace(/^62(?=8)/, '').replace(/^0+/, '').slice(0, 13);
+        const digits = phoneInput.value
+            .replace(/\D/g, '')
+            .replace(/^62(?=8)/, '')
+            .replace(/^0+/, '')
+            .slice(0, 13);
         const next = digits.replace(/^(\d{3})(\d{1,4})?(\d*)$/, (m, a, b = '', c = '') => [a, b, c].filter(Boolean).join(' '));
         if (phoneInput.value !== next) phoneInput.value = next;
     };
@@ -2640,7 +2654,6 @@ function initPaymentPage() {
         shipping.classList.toggle('text-[#1e3454]', !delivery.fee);
         shipping.classList.toggle('text-neutral-900', Boolean(delivery.fee));
         q('total').textContent = formatRupiah(total);
-
     }
 
     // Instalment amounts always follow the real total (draft or reference order).
@@ -3358,7 +3371,7 @@ function initTrackPage() {
             q('eta').textContent = hero[1];
             q('eta-sub').textContent = hero[2];
         }
-        q('courier').textContent = pickup ? 'Ambil di Safir Store Dago' : order.courier ?? 'Safir Express';
+        q('courier').textContent = pickup ? 'Ambil di Safir Store Dago' : (order.courier ?? 'Safir Express');
         q('resi').textContent = status === 'belum-bayar' || status === 'dibatalkan' ? '—' : pickup ? `AMB-${id.replace(/\D/g, '').slice(-6)}` : resi;
         if (pickup) {
             const label = q('resi').previousSibling;
@@ -4146,6 +4159,390 @@ function initOrdersPage(overlays) {
     });
 
     render();
+}
+
+/* ---------------- Product links (cards on the homepage → /produk/{slug}) ---------------- */
+function initProductLinks() {
+    $$('[data-product-link]').forEach((el) =>
+        el.addEventListener('click', (e) => {
+            if (e.target.closest('button, a')) return; // wishlist heart etc.
+            window.location.href = el.dataset.productLink;
+        }),
+    );
+}
+
+/* ---------------- /produk/{slug} page ---------------- */
+const REVIEWS_KEY = 'safir_reviews';
+
+function initProductPage(overlays) {
+    const page = $('[data-product-page]');
+    if (!page) return;
+    let data;
+    try {
+        data = JSON.parse($('[data-pd-data]', page).textContent);
+    } catch {
+        return;
+    }
+    const q = (name) => $(`[data-pd-${name}]`, page);
+
+    // ----- State -----
+    let color = data.colors[0]?.name ?? defaultColor(data.name);
+    let size = data.defaultSize;
+    let qty = 1;
+    let photo = 0;
+    const MAX_QTY = 10;
+
+    // ----- Gallery + lightbox -----
+    const main = q('main');
+    const thumbs = $$('[data-pd-thumb]', page);
+    const dots = $$('[data-pd-dot]', page);
+    const zoom = $('[data-overlay="pd-zoom"]');
+    const zoomImg = zoom ? $('[data-pd-zoom-img]', zoom) : null;
+    const zoomCount = zoom ? $('[data-pd-zoom-count]', zoom) : null;
+    const showPhoto = (i) => {
+        photo = (i + data.gallery.length) % data.gallery.length;
+        if (main.getAttribute('src') !== data.gallery[photo]) {
+            main.style.opacity = '0';
+            setTimeout(() => {
+                main.src = data.gallery[photo];
+                main.style.opacity = '1';
+            }, 150);
+        }
+        thumbs.forEach((t) => {
+            const on = Number(t.dataset.pdThumb) === photo;
+            t.setAttribute('aria-selected', String(on));
+            t.classList.toggle('border-neutral-900', on);
+            t.classList.toggle('border-transparent', !on);
+            t.classList.toggle('opacity-75', !on);
+        });
+        dots.forEach((d) => {
+            const on = Number(d.dataset.pdDot) === Math.min(photo, dots.length - 1) && photo < dots.length;
+            d.classList.toggle('w-5', on);
+            d.classList.toggle('bg-neutral-900', on);
+            d.classList.toggle('w-1.5', !on);
+            d.classList.toggle('bg-neutral-400', !on);
+        });
+        if (zoomImg) {
+            zoomImg.src = data.gallery[photo];
+            zoomCount.textContent = `${photo + 1} / ${data.gallery.length}`;
+        }
+    };
+    thumbs.forEach((t) => t.addEventListener('click', () => showPhoto(Number(t.dataset.pdThumb))));
+    q('more')?.addEventListener('click', (e) => {
+        showPhoto(thumbs.length);
+        overlays.open('pd-zoom', e.currentTarget);
+    });
+    q('zoom').addEventListener('click', (e) => {
+        showPhoto(photo);
+        overlays.open('pd-zoom', e.currentTarget);
+    });
+    main.addEventListener('click', () => overlays.open('pd-zoom', q('zoom')));
+    main.classList.add('cursor-zoom-in');
+    $$('[data-pd-zoom-nav]', zoom ?? document.createElement('div')).forEach((b) => b.addEventListener('click', () => showPhoto(photo + Number(b.dataset.pdZoomNav))));
+    document.addEventListener('keydown', (e) => {
+        if (zoom?.dataset.open !== 'true') return;
+        if (e.key === 'ArrowRight') showPhoto(photo + 1);
+        if (e.key === 'ArrowLeft') showPhoto(photo - 1);
+    });
+    // Swipe on the main photo (touch).
+    let touchX = null;
+    main.addEventListener('touchstart', (e) => (touchX = e.touches[0].clientX), { passive: true });
+    main.addEventListener('touchend', (e) => {
+        if (touchX === null) return;
+        const dx = e.changedTouches[0].clientX - touchX;
+        if (Math.abs(dx) > 40) showPhoto(photo + (dx < 0 ? 1 : -1));
+        touchX = null;
+    });
+
+    // ----- Colour -----
+    $$('[data-pd-color]', page).forEach((b) =>
+        b.addEventListener('click', () => {
+            color = b.dataset.pdColor;
+            $$('[data-pd-color]', page).forEach((o) => {
+                const on = o === b;
+                o.setAttribute('aria-checked', String(on));
+                o.classList.toggle('ring-[1.5px]', on);
+                o.classList.toggle('ring-neutral-900', on);
+                o.classList.toggle('ring-1', !on);
+                o.classList.toggle('ring-neutral-200', !on);
+            });
+            q('color-name').textContent = color;
+            pop(b, [0.9, 1.05, 1], 220);
+        }),
+    );
+
+    // ----- Size ↔ size guide row -----
+    const SIZE_ON = ['border-neutral-900', 'bg-neutral-900', 'text-white'];
+    const SIZE_OFF = ['border-neutral-200', 'bg-white', 'text-neutral-700', 'hover:border-neutral-900'];
+    const selectSize = (value) => {
+        size = value;
+        $$('[data-pd-size]', page).forEach((o) => {
+            const on = o.dataset.pdSize === value;
+            o.classList.remove(...(on ? SIZE_OFF : SIZE_ON));
+            o.classList.add(...(on ? SIZE_ON : SIZE_OFF));
+            o.setAttribute('aria-checked', String(on));
+        });
+        q('size-name').textContent = value;
+        $$('[data-pd-guide-row]', page).forEach((row) => {
+            const on = row.dataset.pdGuideRow === value;
+            row.classList.toggle('bg-[#e4ecf4]/60', on);
+            row.classList.toggle('font-medium', on);
+            row.classList.toggle('text-neutral-900', on);
+            row.classList.toggle('text-neutral-600', !on);
+        });
+    };
+    $$('[data-pd-size]', page).forEach((b) => b.addEventListener('click', () => selectSize(b.dataset.pdSize)));
+
+    // ----- Quantity -----
+    const qtyEl = q('qty-value');
+    const paintQty = () => {
+        qtyEl.textContent = qty;
+        $('[data-pd-qty="-1"]', page).disabled = qty <= 1;
+        $('[data-pd-qty="1"]', page).disabled = qty >= MAX_QTY;
+    };
+    $$('[data-pd-qty]', page).forEach((b) =>
+        b.addEventListener('click', () => {
+            const next = qty + Number(b.dataset.pdQty);
+            if (next > MAX_QTY) return toast(`Maksimal ${MAX_QTY} pcs per produk`);
+            qty = Math.max(1, next);
+            paintQty();
+            pop(qtyEl, [1.2, 1], 180);
+        }),
+    );
+    paintQty();
+
+    // ----- Cart / Buy now -----
+    const line = () => ({ name: data.name, size, color, price: data.price, compare: data.compare, category: data.category, image: data.image, qty });
+    q('add').addEventListener('click', (e) => {
+        cart.add(line());
+        pop(e.currentTarget, [0.97, 1], 180);
+        toast(`${data.name} (${color}, ${size}) ×${qty} ditambahkan ke keranjang`, {
+            label: 'Lihat Keranjang',
+            onClick: () => (window.location.href = pageUrl('keranjang')),
+        });
+    });
+    q('buy').addEventListener('click', (e) => {
+        const item = line();
+        const id = cart.makeId(item.name, item.color, item.size);
+        // Buy now = only this line goes to checkout; it is also kept in the cart (selected) until paid.
+        const existing = cart.items.find((i) => i.id === id);
+        if (existing) existing.qty = qty;
+        cart.items.forEach((i) => (i.selected = i.id === id));
+        if (!existing) cart.items.push({ id, ...item, selected: true });
+        cart.save();
+        checkoutDraft.merge({
+            fromCart: true,
+            items: [{ id, name: item.name, color: item.color, size: item.size, qty, price: item.price, image: item.image }],
+            subtotal: item.price * qty,
+            discount: 0,
+            voucherCode: '',
+            discountPercent: 0,
+            giftWrap: 0,
+        });
+        setBusy(e.currentTarget, 'Memproses…');
+        e.currentTarget.classList.add('inline-flex', 'items-center', 'justify-center', 'gap-2');
+        window.location.href = pageUrl('pengiriman');
+    });
+
+    // ----- Wishlist (safir_wishlist) -----
+    const hearts = $$('[data-pd-wishlist]', page);
+    const paintHearts = () => {
+        const on = wishlist.has(data.name);
+        hearts.forEach((b) => {
+            b.setAttribute('aria-pressed', String(on));
+            b.setAttribute('aria-label', on ? 'Hapus dari wishlist' : 'Simpan ke wishlist');
+        });
+    };
+    hearts.forEach((b) =>
+        b.addEventListener('click', () => {
+            const on = !wishlist.has(data.name);
+            wishlist.set(data.name, on);
+            paintHearts();
+            pop(b, [0.8, 1.15, 1], 300);
+            toast(on ? `${data.name} disimpan ke wishlist` : `${data.name} dihapus dari wishlist`);
+        }),
+    );
+    document.addEventListener('wishlist:sync', paintHearts);
+    paintHearts();
+
+    // ----- Accordions -----
+    const PLUS = '<path d="M12 5v14M5 12h14"/>';
+    const MINUS = '<path d="M5 12h14"/>';
+    $$('[data-pd-acc]', page).forEach((acc) => {
+        const head = $('[data-pd-acc-head]', acc);
+        head.addEventListener('click', () => {
+            const open = head.getAttribute('aria-expanded') !== 'true';
+            head.setAttribute('aria-expanded', String(open));
+            const panel = $('[data-pd-acc-panel]', acc);
+            panel.classList.toggle('grid-rows-[1fr]', open);
+            panel.classList.toggle('grid-rows-[0fr]', !open);
+            $('[data-pd-acc-icon]', acc).innerHTML =
+                `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${open ? MINUS : PLUS}</svg>`;
+        });
+    });
+
+    // ----- Tabs -----
+    const reviewsSection = $('#ulasan', page);
+    const smooth = (el) => el?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    const setTab = (key) => {
+        $$('[data-pd-tab]', page).forEach((t) => {
+            const on = t.dataset.pdTab === key;
+            t.setAttribute('aria-selected', String(on));
+            t.classList.toggle('border-neutral-900', on);
+            t.classList.toggle('font-medium', on);
+            t.classList.toggle('text-neutral-900', on);
+            t.classList.toggle('border-transparent', !on);
+            t.classList.toggle('text-neutral-500', !on);
+        });
+        $$('[data-pd-panel]', page).forEach((p) => (p.hidden = p.dataset.pdPanel !== key));
+    };
+    $$('[data-pd-tab]', page).forEach((t) =>
+        t.addEventListener('click', () => {
+            if (t.dataset.pdTab === 'reviews') return smooth(reviewsSection);
+            setTab(t.dataset.pdTab);
+        }),
+    );
+    q('to-guide').addEventListener('click', () => {
+        setTab('spec');
+        smooth($('#panduan-ukuran', page));
+    });
+    q('to-reviews').addEventListener('click', (e) => {
+        e.preventDefault();
+        smooth(reviewsSection);
+    });
+
+    // ----- Reviews (seed + safir_reviews) -----
+    const stored = () => {
+        const all = store.get(REVIEWS_KEY, {});
+        return Array.isArray(all?.[data.slug]) ? all[data.slug] : [];
+    };
+    const list = q('reviews');
+    const template = q('review-template');
+    const starSvg = q('star-template').innerHTML;
+    const renderReviews = () => {
+        const mine = stored();
+        const reviews = [...mine, ...data.reviews];
+        list.replaceChildren(
+            ...reviews.map((r) => {
+                const li = template.content.firstElementChild.cloneNode(true);
+                const s = $('[data-r-stars]', li);
+                s.innerHTML = starSvg.repeat(r.rating) + `<span class="text-neutral-200">${starSvg.repeat(5 - r.rating)}</span>`;
+                s.lastElementChild.classList.add('flex', 'gap-0.5');
+                $('[data-r-date]', li).textContent = r.date;
+                $('[data-r-title]', li).textContent = r.title;
+                $('[data-r-body]', li).textContent = r.body;
+                $('[data-r-name]', li).textContent = r.name;
+                $('[data-r-variant]', li).textContent = r.variant;
+                return li;
+            }),
+        );
+        // Stats: seed distribution + the shopper's own reviews.
+        const dist = { ...data.distribution };
+        mine.forEach((r) => (dist[r.rating] = (dist[r.rating] ?? 0) + 1));
+        const total = Object.values(dist).reduce((a, b) => a + Number(b), 0);
+        const avg = total ? Object.entries(dist).reduce((n, [k, v]) => n + Number(k) * Number(v), 0) / total : 0;
+        $$('[data-pd-avg]', page).forEach((el) => (el.textContent = avg.toFixed(1)));
+        $$('[data-pd-review-count]', page).forEach((el) => (el.textContent = total));
+        Object.entries(dist).forEach(([k, v]) => {
+            const bar = $(`[data-pd-bar="${k}"]`, page);
+            if (bar) bar.style.width = `${total ? ((v / total) * 100).toFixed(1) : 0}%`;
+            const count = $(`[data-pd-bar-count="${k}"]`, page);
+            if (count) count.textContent = v;
+        });
+    };
+    renderReviews();
+
+    q('write').addEventListener('click', (e) => {
+        let rating = 5;
+        const fieldCls =
+            'w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-900 transition placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none';
+        const starsRow = h('div', 'flex items-center gap-1.5');
+        starsRow.setAttribute('role', 'radiogroup');
+        starsRow.setAttribute('aria-label', 'Rating');
+        const ratingText = h('span', 'ml-2 text-xs text-neutral-500');
+        const LABELS = ['', 'Sangat buruk', 'Kurang', 'Cukup', 'Bagus', 'Sempurna'];
+        const paintStars = () => {
+            $$('button', starsRow).forEach((b, i) => {
+                b.classList.toggle('text-neutral-900', i < rating);
+                b.classList.toggle('text-neutral-200', i >= rating);
+                b.setAttribute('aria-checked', String(i + 1 === rating));
+            });
+            ratingText.textContent = LABELS[rating];
+        };
+        for (let i = 1; i <= 5; i++) {
+            const b = h('button', 'transition hover:scale-110');
+            b.type = 'button';
+            b.setAttribute('role', 'radio');
+            b.setAttribute('aria-label', `${i} bintang`);
+            b.innerHTML = starSvg.replace('h-3.5 w-3.5', 'h-7 w-7');
+            b.addEventListener('click', () => {
+                rating = i;
+                paintStars();
+            });
+            starsRow.appendChild(b);
+        }
+        starsRow.appendChild(ratingText);
+        paintStars();
+
+        const label = (text, el) => {
+            const l = h('label', 'mt-4 block');
+            l.append(h('span', 'mb-1.5 block text-xs text-neutral-500', text), el);
+            return l;
+        };
+        const title = h('input', fieldCls);
+        title.maxLength = 60;
+        title.placeholder = 'Contoh: Ringan dan tahan hujan';
+        const body = h('textarea', `${fieldCls} resize-none leading-relaxed`);
+        body.rows = 4;
+        body.maxLength = 500;
+        body.placeholder = 'Ceritakan pengalamanmu memakai produk ini (min. 10 karakter)';
+        const name = h('input', fieldCls);
+        name.value = CUSTOMER.name;
+        name.maxLength = 40;
+        const variant = h('p', 'mt-4 text-xs text-neutral-500', `Varian: Ukuran ${size} · ${color}`);
+
+        const submit = uiBtn('Kirim Ulasan', 'solid', () => {
+            const t = title.value.trim();
+            const b = body.value.trim();
+            const n = name.value.trim();
+            const bad = [
+                [!t, title, 'Judul ulasan wajib diisi'],
+                [b.length < 10, body, 'Ulasan minimal 10 karakter'],
+                [!n, name, 'Nama wajib diisi'],
+            ].find(([x]) => x);
+            if (bad) {
+                bad[1].classList.add('border-red-400', 'ring-2', 'ring-red-100');
+                bad[1].addEventListener('input', () => bad[1].classList.remove('border-red-400', 'ring-2', 'ring-red-100'), { once: true });
+                bad[1].focus();
+                return toast(bad[2]);
+            }
+            const all = store.get(REVIEWS_KEY, {});
+            const review = { rating, title: t, body: b, name: n, variant: size === 'One Size' ? color : `Ukuran ${size} · ${color}`, date: 'Baru saja', at: Date.now() };
+            store.set(REVIEWS_KEY, { ...(all && typeof all === 'object' ? all : {}), [data.slug]: [review, ...stored()] });
+            sheet.close();
+            renderReviews();
+            smooth(reviewsSection);
+            const first = list.firstElementChild;
+            if (first && !prefersReducedMotion()) first.animate([{ backgroundColor: '#e4ecf4' }, { backgroundColor: '#ffffff' }], { duration: 1600, easing: 'ease-out' });
+            toast('Terima kasih! Ulasanmu sudah tayang.');
+        });
+        submit.classList.add('w-full', 'py-3.5');
+        sheet.open({
+            eyebrow: data.name,
+            title: 'Tulis Ulasan',
+            body: [
+                h('p', 'text-xs text-neutral-500', 'Beri rating'),
+                starsRow,
+                label('Judul ulasan', title),
+                label('Ulasanmu', body),
+                label('Nama yang ditampilkan', name),
+                variant,
+            ],
+            footer: [submit],
+            trigger: e.currentTarget,
+        });
+        setTimeout(() => title.focus({ preventScroll: true }), 200);
+    });
 }
 
 /* ---------------- Category carousel dots ---------------- */
@@ -5075,7 +5472,11 @@ function openAccountPanel(key, trigger) {
             row('Poin Safir', memberPoints.label()),
             row('Pesanan aktif', `${activeOrderCount()} pesanan`),
         );
-        const note = h('p', 'mt-4 text-xs leading-relaxed text-neutral-500', 'Dapatkan 1 poin untuk setiap Rp 10.000 belanja. Untuk mengganti email atau nomor HP, hubungi CS Safir agar kami bisa memverifikasi identitasmu.');
+        const note = h(
+            'p',
+            'mt-4 text-xs leading-relaxed text-neutral-500',
+            'Dapatkan 1 poin untuk setiap Rp 10.000 belanja. Untuk mengganti email atau nomor HP, hubungi CS Safir agar kami bisa memverifikasi identitasmu.',
+        );
         const cs = uiBtn('Hubungi CS', 'solid', () => openCsChat());
         cs.classList.add('flex-1');
         const c = close();
@@ -5350,6 +5751,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initShippingPage();
     initPaymentPage();
     initTrackPage();
+    initProductLinks();
+    initProductPage(overlays);
     initStorageSync();
     const openQuickView = initQuickView(overlays);
     initSearch(overlays, openQuickView);
