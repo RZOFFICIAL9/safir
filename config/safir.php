@@ -212,13 +212,13 @@ return [
         'trail-cargo-pants-olive' => ['colors' => ['Olive', 'Hitam', 'Khaki'], 'gallery' => ['products/trail-cargo-pants-olive.jpg', 'categories/celana.jpg', 'features/packing-flatlay.jpg', 'features/komunitas-airport.jpg', 'hero-safir.jpg', 'products/convertible-hiking-pants.jpg', 'testimonials/raka-pratama.jpg']],
         'weekender-duffel-40l' => ['colors' => ['Sand', 'Hitam'], 'specs_override' => ['Berat' => '950 gram', 'Fitur utama' => 'Kompartemen sepatu, strap bahu, ukuran kabin 52×30×25 cm']],
         'oxford-shirt-white' => ['colors' => ['Putih', 'Navy', 'Sand']],
-        'merino-travel-tee' => ['colors' => ['Charcoal', 'Navy', 'Putih', 'Olive']],
+        'merino-travel-tee' => ['colors' => ['Charcoal', 'Navy', 'Putih', 'Olive'], 'gallery' => ['products/merino-travel-tee.jpg', 'categories/baju.jpg', 'features/packing-flatlay.jpg', 'features/komunitas-airport.jpg', 'hero-safir.jpg', 'testimonials/raka-pratama.jpg', 'features/signature-voyager-jacket.jpg']],
         'utility-field-jacket' => ['colors' => ['Khaki', 'Olive', 'Hitam']],
-        'packable-down-jacket' => ['colors' => ['Hitam', 'Navy', 'Olive']],
+        'packable-down-jacket' => ['colors' => ['Hitam', 'Navy', 'Olive'], 'gallery' => ['products/packable-down-jacket.jpg', 'features/komunitas-airport.jpg', 'hero-safir.jpg', 'features/signature-voyager-jacket.jpg', 'features/packing-flatlay.jpg', 'categories/outer.jpg']],
         'tapered-chino-stone' => ['colors' => ['Stone', 'Khaki', 'Navy']],
         'convertible-hiking-pants' => ['colors' => ['Charcoal', 'Olive', 'Khaki']],
-        'bucket-hat-sand' => ['colors' => ['Sand', 'Olive', 'Hitam'], 'guide' => ['cols' => ['Ukuran', 'Lingkar kepala', 'Lebar brim', 'Tinggi'], 'rows' => ['One Size' => [58, 7, 9]]], 'specs_override' => ['Berat' => '90 gram', 'Bahan luar' => 'Nylon ripstop UPF 50+']],
-        'anti-theft-sling-bag' => ['colors' => ['Navy', 'Hitam'], 'guide' => ['cols' => ['Ukuran', 'Lebar', 'Tinggi', 'Tebal'], 'rows' => ['One Size' => [30, 18, 8]]], 'specs_override' => ['Berat' => '350 gram', 'Bahan luar' => 'Polyester 600D anti sobek']],
+        'bucket-hat-sand' => ['colors' => ['Sand', 'Olive', 'Hitam'], 'gallery' => ['products/bucket-hat-sand.jpg', 'features/packing-flatlay.jpg', 'hero-safir.jpg', 'features/komunitas-airport.jpg', 'testimonials/raka-pratama.jpg'], 'guide' => ['cols' => ['Ukuran', 'Lingkar kepala', 'Lebar brim', 'Tinggi'], 'rows' => ['One Size' => [58, 7, 9]]], 'specs_override' => ['Berat' => '90 gram', 'Bahan luar' => 'Nylon ripstop UPF 50+']],
+        'anti-theft-sling-bag' => ['colors' => ['Navy', 'Hitam'], 'gallery' => ['products/anti-theft-sling-bag.jpg', 'features/komunitas-airport.jpg', 'features/packing-flatlay.jpg', 'hero-safir.jpg', 'products/weekender-duffel-40l.jpg', 'testimonials/raka-pratama.jpg'], 'guide' => ['cols' => ['Ukuran', 'Lebar', 'Tinggi', 'Tebal'], 'rows' => ['One Size' => [30, 18, 8]]], 'specs_override' => ['Berat' => '350 gram', 'Bahan luar' => 'Polyester 600D anti sobek']],
     ],
 
 ];
